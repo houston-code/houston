@@ -22344,7 +22344,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### undici: 7.30.5
+### undici: 8.14.1
 
 - License: MIT
 - Homepage: https://undici.nodejs.org
