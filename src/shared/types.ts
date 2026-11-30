@@ -76,8 +76,8 @@ export function mcpEnvScope(serverId: string): string {
  * How a provider authenticates.
  * - api-key: a static secret the user pastes in (the only flow wired up today).
  * - oauth:   an OAuth token set (access/refresh) obtained via an interactive flow.
- *            The credential store understands this shape, but the live flow is a
- *            stub pending registered client IDs — see `src/main/oauth.ts`.
+ *            The credential store understands this shape, but no model provider
+ *            has an interactive sign-in flow yet.
  */
 export type AuthMethod = 'api-key' | 'oauth'
 
@@ -206,8 +206,8 @@ export interface ProviderConfig {
   requiresKey: boolean
   /**
    * How this provider authenticates. Defaults to `api-key` when absent. `oauth`
-   * selects the OAuth credential shape in the secrets store; the live OAuth flow
-   * is not yet implemented (see `src/main/oauth.ts`).
+   * selects the OAuth credential shape in the secrets store; no model provider
+   * has an interactive OAuth sign-in flow yet.
    */
   authMethod?: AuthMethod
   /** True when an encrypted key is stored for this provider. Derived, never persisted. */
