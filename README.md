@@ -14,6 +14,12 @@ full auto.
 
 **Website and downloads: [houstoncode.ai](https://houstoncode.ai)**
 
+<p align="center">
+  <img src="website/public/assets/demo/houston-demo.gif" width="880"
+    alt="Houston in full auto: the OS sandbox refuses a setup script's write to ~/.zshrc and blocks a download from a host that isn't allowed; when the cloud model can't be reached, the chat finishes on a local model; then a CSS fix reloads live in the preview.">
+</p>
+<p align="center"><sub>The real app with scripted model replies.</sub></p>
+
 > **Beta.** Houston is pre-1.0: expect rough edges, and settings or behavior may change
 > between releases. Please [report problems](https://github.com/houston-code/houston/issues)
 > you run into.

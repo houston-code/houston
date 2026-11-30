@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
@@ -230,5 +230,55 @@ describe("CLI install copy buttons", () => {
     btn.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(btn.textContent).toBe("Copied");
+  });
+});
+
+describe("demo video", () => {
+  async function demo({ reduceMotion, playResult = Promise.resolve(), matchMedia = true }) {
+    const dom = new JSDOM(html, { url: "https://houstoncode.ai/", runScripts: "outside-only" });
+    const { window } = dom;
+    window.HoustonPlatform = { classify: () => ({ os: "mac", hint: "mac-arch-hint" }) };
+    window.fetch = () => Promise.reject(new Error("offline"));
+    window.HTMLCanvasElement.prototype.getContext = () => null;
+    if (matchMedia) {
+      window.matchMedia = (q) => ({ matches: q === "(prefers-reduced-motion: reduce)" && reduceMotion, media: q });
+    }
+    let plays = 0;
+    window.HTMLMediaElement.prototype.play = function () {
+      plays++;
+      return typeof playResult === "function" ? playResult() : playResult;
+    };
+    window.eval(appJs);
+    await new Promise((r) => setTimeout(r, 0));
+    return { plays, video: window.document.getElementById("demo-video") };
+  }
+
+  it("ships without autoplay, with controls and a poster, so no-JS visitors choose", () => {
+    const doc = new JSDOM(html).window.document;
+    const v = doc.getElementById("demo-video");
+    expect(v.hasAttribute("autoplay")).toBe(false);
+    expect(v.hasAttribute("controls")).toBe(true);
+    expect(v.hasAttribute("muted")).toBe(true);
+    expect(v.getAttribute("poster")).toBe("/assets/demo/houston-demo-poster.jpg");
+    for (const s of v.querySelectorAll("source")) {
+      expect(existsSync(resolve(PUBLIC, s.getAttribute("src").slice(1)))).toBe(true);
+    }
+    expect(existsSync(resolve(PUBLIC, "assets/demo/houston-demo-poster.jpg"))).toBe(true);
+  });
+
+  it("starts playing, muted, when the visitor has no motion preference", async () => {
+    const r = await demo({ reduceMotion: false });
+    expect(r.plays).toBe(1);
+    expect(r.video.muted).toBe(true);
+  });
+
+  it("leaves the poster when the visitor prefers reduced motion", async () => {
+    const r = await demo({ reduceMotion: true });
+    expect(r.plays).toBe(0);
+  });
+
+  it("swallows a refused autoplay instead of throwing", async () => {
+    const r = await demo({ reduceMotion: false, playResult: () => Promise.reject(new Error("NotAllowedError")) });
+    expect(r.plays).toBe(1);
   });
 });
