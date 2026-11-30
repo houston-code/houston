@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Review and multi-step tools | Houston docs</title>
-  <meta name="description" content="review_changes (or /review) reviews uncommitted changes for correctness, security, and quality." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="description" content="review_changes (or /review) reviews uncommitted changes for correctness, security, and quality. /review takes what to review:" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/review-and-multi-step-tools" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Houston" />
   <meta property="og:title" content="Review and multi-step tools | Houston docs" />
-  <meta property="og:description" content="review_changes (or /review) reviews uncommitted changes for correctness, security, and quality." />
+  <meta property="og:description" content="review_changes (or /review) reviews uncommitted changes for correctness, security, and quality. /review takes what to review:" />
   <meta property="og:url" content="https://houstoncode.ai/docs/review-and-multi-step-tools" />
   <meta property="og:image" content="https://houstoncode.ai/assets/og.png" />
   <meta property="og:image:width" content="1200" />
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Review and multi-step tools | Houston docs" />
-  <meta name="twitter:description" content="review_changes (or /review) reviews uncommitted changes for correctness, security, and quality." />
+  <meta name="twitter:description" content="review_changes (or /review) reviews uncommitted changes for correctness, security, and quality. /review takes what to review:" />
   <meta name="twitter:image" content="https://houstoncode.ai/assets/og.png" />
 
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
@@ -33,10 +33,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Review and multi-step tools",
-  "description": "review_changes (or /review) reviews uncommitted changes for correctness, security, and quality.",
+  "description": "review_changes (or /review) reviews uncommitted changes for correctness, security, and quality. /review takes what to review:",
   "url": "https://houstoncode.ai/docs/review-and-multi-step-tools",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -93,6 +93,7 @@
             <li><a href="#showing-images">Showing images</a></li>
             <li><a href="#rendering-a-mockup">Rendering a mockup</a></li>
             <li><a href="#viewing-your-running-app">Viewing your running app</a></li>
+            <li><a href="#testing-a-flow-step-by-step">Testing a flow step by step</a></li>
           </ul>
         </nav>
         <div class="prose">
@@ -100,15 +101,21 @@
 <thead><tr><th>Tool</th><th>Does</th></tr></thead>
 <tbody>
 <tr><td><code>review_changes</code> (or <code>/review</code>)</td><td>an adversarial review of uncommitted changes</td></tr>
-<tr><td><code>todo_write</code></td><td>keeps a task list for multi-step work, rendered live in the transcript</td></tr>
+<tr><td><code>todo_write</code></td><td>keeps a task list for multi-step work, rendered live in the transcript and, in the desktop app, pinned above the message box while a turn runs or items are left</td></tr>
 <tr><td><code>pr_sweep</code></td><td>tracks batch pull-request work (author new PRs from a task list, or process a batch of existing open PRs)</td></tr>
 <tr><td><code>show_images</code></td><td>shows you image files the agent produced</td></tr>
 <tr><td><code>render_mockup</code></td><td>screenshots an HTML mockup without a dev server (desktop app)</td></tr>
 <tr><td><code>view_localhost</code></td><td>loads and tests a page from your local dev server (desktop app)</td></tr>
+<tr><td><code>browser_session</code></td><td>keeps a page from your local dev server open across calls, to test a flow step by step (desktop app)</td></tr>
 </tbody>
 </table></div>
 <h2 id="reviewing-changes">Reviewing changes</h2>
-<p><code>review_changes</code> (or <code>/review</code>) reviews uncommitted changes for correctness, security, and quality.</p>
+<p><code>review_changes</code> (or <code>/review</code>) reviews uncommitted changes for correctness, security, and quality. <code>/review</code> takes what to review:</p>
+<ul>
+<li><p><code>/review main</code> reviews everything since this branch split from <code>main</code>, committed and uncommitted (<code>review_changes</code> with base <code>main...</code>).</p></li>
+<li><p><code>/review #12</code> (or <code>12</code>, or the pull request's URL) reads that pull request with <code>gh_pr_view</code>. When its branch is checked out here, it is reviewed against its base branch and confirmed issues are fixed; otherwise the findings are reported without changing files.</p></li>
+<li><p><code>/review src/api</code> (or <code>./src</code>, <code>src/</code>) limits the review to those paths. A word that could be a branch or a path is reviewed as a branch when one by that name exists, and as a path otherwise; words after the first are always paths (<code>/review main src/</code>).</p></li>
+</ul>
 <ol>
 <li><p>An independent read-only reviewer runs per dimension, each in a fresh context.</p></li>
 <li><p>A skeptical verifier re-checks every candidate against the real code and drops false positives.</p></li>
@@ -117,7 +124,8 @@
 <ul>
 <li><strong>Live.</strong> Findings appear under the review as each reviewer reports them, marked unverified, and update in place as the verifier confirms or rejects them. Once the review ends, rejected findings fold into a &quot;dropped as false positives&quot; line you can expand.</li>
 <li><strong>Click a finding</strong> to see why it matters and the suggested fix.</li>
-<li><strong>Options:</strong> scope it to a <code>base</code> branch or specific <code>paths</code>; raise <code>effort</code> to <code>high</code> to verify each finding with several independent skeptics; pass <code>model</code> to run the reviewers and verifiers on a cheaper sibling model.</li>
+<li><strong>Options:</strong> scope it to a <code>base</code> branch or specific <code>paths</code>; raise <code>effort</code> to <code>high</code> to verify each finding with several independent skeptics; pass <code>model</code> to run the reviewers and verifiers on a cheaper sibling model; pass <code>context</code> to state decisions you already settled, so the reviewers treat them as intentional.</li>
+<li><strong>Repeat reviews.</strong> A later review in the same run tells its reviewers what the earlier ones confirmed or rejected, so they don't raise those again. After two reviews, the same unchanged diff isn't reviewed a third time, and a run gets at most four reviews.</li>
 </ul>
 <h2 id="showing-images">Showing images</h2>
 <p><code>show_images</code> shows image files the agent produced, such as screenshots of an app or rendered mockups.</p>
@@ -143,17 +151,27 @@
 </ul>
 <p><strong>Safety:</strong></p>
 <ul>
-<li>Every call asks for approval. A call with steps is approved separately from plain views, and the approval lists each step (never the text being typed).</li>
+<li>Each host asks once per chat, since a page can load from the internet. A call with steps asks once more per host, and that approval lists each step (never the text being typed).</li>
 <li>Text typed into a password field is never shown back to the agent.</li>
 <li>Steps can't download or upload files, or use your camera, microphone, or location.</li>
-<li>The page can't leave localhost.</li>
+<li>The page itself can't navigate away from localhost. What it loads (images, scripts, fonts) may still come from public hosts, so pages render as they do in your browser; private network addresses are blocked.</li>
 </ul>
+<h2 id="testing-a-flow-step-by-step">Testing a flow step by step</h2>
+<p><code>browser_session</code> (desktop app) keeps one page from your local dev server open for the rest of a turn, so the agent can test a flow across several calls instead of fitting it into one. Cookies, storage, and what's on the page (a login, a half-filled form) carry over between calls. Its actions:</p>
+<ul>
+<li><strong>open</strong> loads a localhost URL, in the page already open when there is one.</li>
+<li><strong>act</strong> runs the same steps as <code>view_localhost</code> on the current page. A step can name an element by its ref from the last snapshot (like <code>e12</code>) instead of a CSS selector.</li>
+<li><strong>snapshot</strong> returns the page's accessibility tree (roles, names, states, and a ref for each element) with a screenshot.</li>
+<li><strong>console</strong> and <strong>network</strong> return the page's recent console messages, and its recent requests with method, URL, status, and timing.</li>
+<li><strong>close</strong> ends the session. It also closes on its own when the turn ends.</li>
+</ul>
+<p><strong>Safety</strong> is the same as <code>view_localhost</code>: the same hidden, locked-down browser, only localhost pages, the same blocks on private network addresses, downloads, uploads, and device permissions, and the same approvals (see Network calls in full auto). Each session has its own cookies, never shared with another chat, <code>view_localhost</code>, or the app, and cleared when it closes. Snapshot elements are marked with a <code>data-houston-ref</code> attribute so their refs stay stable.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/rewinding-to-an-earlier-message"><span>Previous</span>Rewinding to an earlier message</a><a class="docs-next" href="/docs/diagrams-and-visuals-in-replies"><span>Next</span>Diagrams and visuals in replies</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -161,6 +179,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -195,13 +214,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -214,6 +236,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

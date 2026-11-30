@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Hooks | Houston docs</title>
   <meta name="description" content="Hooks (Settings, Hooks) run your own shell commands at set points in the agent loop." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/hooks" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Hooks (Settings, Hooks) run your own shell commands at set points in the agent loop.",
   "url": "https://houstoncode.ai/docs/hooks",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -94,10 +94,11 @@
             <li><a href="#json-output">JSON output</a></li>
             <li><a href="#how-hooks-run">How hooks run</a></li>
             <li><a href="#environment-variables">Environment variables</a></li>
+            <li><a href="#json-on-stdin">JSON on stdin</a></li>
           </ul>
         </nav>
         <div class="prose">
-<p>Hooks (Settings, <em>Hooks</em>) run your own shell commands at set points in the agent loop. Each hook names an event and, for tool events, a matcher glob on the tool name. The other events match only an empty or <code>*</code> matcher.</p>
+<p>Hooks (Settings, <em>Hooks</em>) run your own shell commands at set points in the agent loop. Each hook names an event and, for tool events, a matcher glob on the tool name. A Notification hook's matcher globs the kind of wait instead (<code>tool_approval</code>, <code>tool_question</code>, <code>plan_ready</code>, <code>elicitation</code>), and a SubagentStart or SubagentStop hook's globs the agent's name (a custom agent's name, else <code>research</code> or <code>writable</code>). The other events match only an empty or <code>*</code> matcher.</p>
 <h2 id="events">Events</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Event</th><th>When</th><th>What it can do</th></tr></thead>
@@ -106,10 +107,17 @@
 <tr><td><strong>PostToolUse</strong></td><td>after a tool call</td><td>append output to the tool result so the agent sees it (auto-format after every edit, run tests after a write)</td></tr>
 <tr><td><strong>UserPromptSubmit</strong></td><td>when you submit a message, before the turn runs</td><td>block the prompt or inject extra context</td></tr>
 <tr><td><strong>SessionStart</strong></td><td>once when a run begins</td><td>add context to the system prompt</td></tr>
-<tr><td><strong>Stop</strong></td><td>when the agent would end its turn</td><td>force another turn with the reason fed back (&quot;run the tests before you stop&quot;), bounded so a hook can't keep the agent going forever</td></tr>
-<tr><td><strong>PreCompact</strong></td><td>before the conversation is compacted</td><td>fold context into the material being summarized, so it survives compaction</td></tr>
+<tr><td><strong>Stop</strong></td><td>when the agent would end its turn</td><td>force another turn with the reason fed back (&quot;run the tests before you stop&quot;), bounded so a hook can't keep the agent going forever. On the turn's last step there is no step left: the reply stays the answer, the reason is shown as a notice, and the turn ends at its step limit</td></tr>
+<tr><td><strong>PreCompact</strong></td><td>before the conversation is compacted (automatically, by <code>/compact</code>, or by <strong>Summarize from here</strong> or <strong>up to here</strong>)</td><td>fold context into the material being summarized, so it survives compaction</td></tr>
+<tr><td><strong>Notification</strong></td><td>when the agent stops to wait for you: an approval, a question, a plan to review, or an MCP server asking for input</td><td>observe only, e.g. play a sound or send yourself a desktop alert. It runs alongside the wait and can't answer it</td></tr>
+<tr><td><strong>SessionEnd</strong></td><td>once when a run ends, however it ended</td><td>observe only, e.g. log the session or clean up. Its <code>reason</code> is <code>completed</code>, <code>aborted</code>, <code>error</code>, or <code>limit</code></td></tr>
 </tbody>
 </table></div>
+<p>| <strong>SubagentStart</strong> | when a dispatched subagent starts | add context to the subagent's task |</p>
+<p>| <strong>SubagentStop</strong> | when a dispatched subagent ends, however it ended (a report, a limit, a stop, an error) | add context to the report the agent gets back |</p>
+<p>| <strong>PostCompact</strong> | after a compaction lands (any of the three) | add context to the new summary, so it carries into the rest of the run |</p>
+<p>SubagentStart, SubagentStop, and PostCompact hooks can add context and show a <code>systemMessage</code>, but they can't block, approve, or rewrite anything, and a non-zero exit changes nothing.</p>
+<p>Notification and SessionEnd hooks only observe. Their exit code and any JSON they print change nothing: they can't block, approve, rewrite, or add context.</p>
 <h2 id="the-exit-code-contract">The exit-code contract</h2>
 <p>The simplest way to write a hook:</p>
 <ul>
@@ -121,7 +129,7 @@
 <div class="table-wrap"><table>
 <thead><tr><th>Field</th><th>Effect</th></tr></thead>
 <tbody>
-<tr><td><code>decision</code></td><td><code>&quot;block&quot;</code> vetoes the action even on a zero exit; <code>&quot;approve&quot;</code> (PreToolUse only) skips the approval prompt. A block always wins over an approve.</td></tr>
+<tr><td><code>decision</code></td><td><code>&quot;block&quot;</code> vetoes the action even on a zero exit; <code>&quot;approve&quot;</code> (PreToolUse only) skips the prompt your approval mode or one of your own <code>ask</code> rules would show (see below). A block always wins over an approve.</td></tr>
 <tr><td><code>reason</code></td><td>a human-readable explanation, fed back to the agent (and shown with a block)</td></tr>
 <tr><td><code>additionalContext</code></td><td>extra context added where the event fires: the tool result (PreToolUse), your message (UserPromptSubmit), the system prompt (SessionStart), or the material being summarized (PreCompact)</td></tr>
 <tr><td><code>updatedInput</code></td><td>(PreToolUse only) replacement arguments the tool runs with</td></tr>
@@ -129,9 +137,11 @@
 </tbody>
 </table></div>
 <p><strong>Rewrites are re-checked.</strong> A rewrite that fails the tool's schema fails the call rather than falling back to the original arguments. Rewritten arguments are matched against your permission rules again, so the approval decision is made on what will actually run: a rewrite that lands on a deny rule is refused outright, even if the hook also approved. A hook can tighten policy, but it can never loosen a managed or project deny.</p>
+<p><strong>What an approve can skip.</strong> Only your own hooks (Settings) can approve; an <code>approve</code> from a project's <code>.houston/settings.json</code> hook is ignored, even in a trusted folder. And it skips only the ordinary prompt: the one your mode shows, or one from your own <code>ask</code> rule. The checks that ask in every mode still ask: a managed or project <code>ask</code> rule, a shell command that reaches outside the project or can throw away work, reading or changing a credential file, a memory save or session launch after the chat has read outside text, and, on a host without a sandbox, running shell unconfined before you have chosen &quot;Allow for this chat&quot; on such a prompt.</p>
 <h2 id="how-hooks-run">How hooks run</h2>
 <ul>
 <li><strong>Several matches</strong> run in order. Any block wins, and the last rewrite wins.</li>
+<li><strong>Each hook gets 60 seconds</strong> unless it sets its own <code>timeout</code> in seconds (1 to 600), for example <code>{ &quot;event&quot;: &quot;Stop&quot;, &quot;matcher&quot;: &quot;*&quot;, &quot;command&quot;: &quot;npm test&quot;, &quot;timeout&quot;: 300 }</code>. The Hooks page, <code>/hooks add</code>, and <code>/hooks edit &lt;n&gt;</code> ask for it too. In the terminal, <code>/hooks</code> lists your hooks, numbered, then this project's own hooks read-only, saying whether the folder's trust lets them run; <code>/hooks edit &lt;n&gt;</code> keeps each field you answer with Enter, and <code>/hooks remove &lt;n&gt;</code> deletes one. One still running then is stopped and its output ignored. A PreToolUse or UserPromptSubmit hook that times out still blocks, with a message saying it timed out; a Stop hook that times out lets the turn end.</li>
 <li><strong>Sandboxed:</strong> hooks run in the same project sandbox as <code>run_shell</code>, with no network.</li>
 <li><strong>Failing safe:</strong> a hook that can't be started counts as failed, so a PreToolUse or UserPromptSubmit hook that can't run blocks rather than lets the action through.</li>
 </ul>
@@ -140,19 +150,40 @@
 <thead><tr><th>Variable</th><th>Holds</th></tr></thead>
 <tbody>
 <tr><td><code>$HOUSTON_HOOK_EVENT</code></td><td>the event name</td></tr>
-<tr><td><code>$HOUSTON_TOOL_NAME</code></td><td>the tool name</td></tr>
+<tr><td><code>$HOUSTON_TOOL_NAME</code></td><td>the tool name for tool events; for Notification, what Houston is waiting on (such as <code>tool_approval</code>); for SubagentStart and SubagentStop, the subagent's name; for the other events, the event name</td></tr>
 <tr><td><code>$HOUSTON_TOOL_INPUT</code></td><td>the tool's arguments</td></tr>
 <tr><td><code>$HOUSTON_TOOL_RESULT</code></td><td>the tool result (PostToolUse)</td></tr>
-<tr><td><code>$HOUSTON_USER_PROMPT</code></td><td>your message (UserPromptSubmit)</td></tr>
+<tr><td><code>$HOUSTON_USER_PROMPT</code></td><td>your message (UserPromptSubmit), or the subagent's task (SubagentStart)</td></tr>
 </tbody>
 </table></div>
 <p><strong>Large payloads.</strong> A payload over 16 KB (a large write, a long tool output, a long pasted prompt) is too big for an environment variable, so it's written to a private temp file instead. The variable is left unset, and <code>$HOUSTON_TOOL_INPUT_FILE</code>, <code>$HOUSTON_TOOL_RESULT_FILE</code>, or <code>$HOUSTON_USER_PROMPT_FILE</code> holds the file's path. A hook that may see large payloads should read whichever of the two is set. The file is removed once the hooks finish.</p>
+<h2 id="json-on-stdin">JSON on stdin</h2>
+<p>Every hook also gets the same context as one JSON object on stdin, with payloads inline whatever their size, so a script can read it with <code>jq</code> or any JSON parser instead of the variables:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td><code>hook_event_name</code></td><td>the event name</td></tr>
+<tr><td><code>session_id</code></td><td>the conversation's id</td></tr>
+<tr><td><code>transcript_path</code></td><td>the conversation's saved transcript file, when it has one</td></tr>
+<tr><td><code>cwd</code></td><td>the project folder</td></tr>
+<tr><td><code>tool_name</code>, <code>tool_input</code></td><td>the tool call (PreToolUse, PostToolUse, and a Notification about an approval)</td></tr>
+<tr><td><code>tool_response</code></td><td>the tool result (PostToolUse)</td></tr>
+<tr><td><code>prompt</code></td><td>your message (UserPromptSubmit)</td></tr>
+<tr><td><code>notification_type</code>, <code>message</code></td><td>the kind of wait and a one-line description (Notification)</td></tr>
+<tr><td><code>reason</code></td><td>how the run ended (SessionEnd)</td></tr>
+<tr><td><code>agent_name</code></td><td>the subagent's name (SubagentStart, SubagentStop)</td></tr>
+<tr><td><code>prompt</code></td><td>the subagent's task (SubagentStart)</td></tr>
+<tr><td><code>agent_status</code>, <code>agent_report</code></td><td>how the subagent ended (<code>done</code>, <code>error</code>, <code>aborted</code>, <code>step-limit</code>, <code>stalled</code>) and the report it returned (SubagentStop)</td></tr>
+<tr><td><code>summary</code></td><td>the new summary (PostCompact)</td></tr>
+</tbody>
+</table></div>
+<p>Fields that don't apply to the event are left out. A hook that doesn't read stdin can ignore it.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/custom-subagents"><span>Previous</span>Custom subagents</a><a class="docs-next" href="/docs/plugins"><span>Next</span>Plugins</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -160,6 +191,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -194,13 +226,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks" aria-current="page">Hooks</a></li>
@@ -213,6 +248,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

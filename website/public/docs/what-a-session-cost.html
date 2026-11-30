@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>What a session cost (/cost) | Houston docs</title>
   <meta name="description" content="/cost breaks the session down by model:" />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/what-a-session-cost" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "/cost breaks the session down by model:",
   "url": "https://houstoncode.ai/docs/what-a-session-cost",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -86,6 +86,15 @@
       <main id="main" class="docs-content">
         <a class="docs-crumb" href="/docs/">Houston docs</a>
         <h1>What a session cost (/cost)</h1>
+        <nav class="docs-toc" aria-labelledby="toc-what-a-session-cost">
+          <h2 id="toc-what-a-session-cost">On this page</h2>
+          <ul>
+            <li><a href="#limiting-what-a-turn-costs">Limiting what a turn costs</a></li>
+            <li><a href="#what-fills-the-context">What fills the context (/context)</a></li>
+            <li><a href="#usage-across-chats">Usage across chats (/usage)</a></li>
+            <li><a href="#loop-scorecard">Loop scorecard (/scorecard)</a></li>
+          </ul>
+        </nav>
         <div class="prose">
 <p><code>/cost</code> breaks the session down by model:</p>
 <ul>
@@ -93,14 +102,67 @@
 <li>how many input tokens were served from the prompt cache</li>
 <li>the dollar cost, with a total when more than one model billed</li>
 </ul>
-<p>Subagents and reviews often run on a different (cheaper) model, so they're listed separately rather than folded into the main one. In the desktop app, the breakdown also lists what each subagent spent (already counted in its model's row).</p>
+<p>Subagents and reviews often run on a different (cheaper) model, so they're listed separately rather than folded into the main one.</p>
+<p>Under the model rows, <code>/cost</code> lists what each subagent in the chat spent (tokens and cost, most expensive first, the first eight by name and the rest summed in one row). Those tokens are already counted in their model's row; the list says which agent spent them.</p>
+<p>In the desktop app, the usage chip in the control bar shows how full the context is (a small bar and &quot;used/maximum&quot;) and the chat's cost so far (output tokens for a model with no known price). Clicking it opens the same breakdown, which also lists what each subagent spent (already counted in its model's row). The status bar at the bottom shows the git branch the chat's folder has checked out and the approval mode.</p>
 <p><strong>Watch the cached count</strong> on a long session. Those tokens are real context, but they bill far below the base input rate, so a big number there is why a long conversation costs less than its token count suggests.</p>
+<p><strong>A model with no known price</strong> (most local models, and hosts that list none) shows &quot;cost unknown&quot; in the terminal and headless output rather than $0.00, and &quot;$1.23 + unknown&quot; when only part of the session was priced. Headless <code>--json</code> sets <code>costUnknown: true</code> on the result line.</p>
+<h2 id="limiting-what-a-turn-costs">Limiting what a turn costs</h2>
+<p>Two settings under Settings → <em>Agent Behavior</em> → <em>Loop control</em> cap spending per turn (one run of the agent, subagents and provider-run searches included):</p>
+<ul>
+<li><strong>Cost reminder</strong> (<code>costCeilingUsd</code>): once the estimate crosses it, the model is told once to wrap up. It can ignore that.</li>
+<li><strong>Cost limit</strong> (<code>maxCostUsd</code>, or <code>--max-cost</code> for one headless run): once the estimate reaches it, the next step is the last. Tools are off for it, the model summarizes what it finished and what is left, and the turn stops with &quot;Reached the cost limit&quot;. Send a message to continue. With no lower reminder set, the reminder fires at 80% of the limit. Cost is checked between steps, so the step that crosses the limit still finishes and a turn can end slightly above it.</li>
+</ul>
+<p>Both use Houston's estimate, not the provider's bill. A model with no known price counts as nothing toward either, so the limit can't hold it: Houston says so once per turn when that happens.</p>
+<h2 id="what-fills-the-context">What fills the context (/context)</h2>
+<p><code>/context</code> shows what the most recent request sent to the model was made of:</p>
+<ul>
+<li><strong>Houston's instructions:</strong> the system prompt Houston writes</li>
+<li><strong>Tool definitions:</strong> the built-in tools and any MCP server tools offered</li>
+<li><strong>Project instructions:</strong> rules files such as <code>AGENTS.md</code>, and your own prompt addition</li>
+<li><strong>Memories:</strong> the index of saved memories</li>
+<li><strong>Conversation:</strong> your messages, the replies, tool calls and summaries</li>
+<li><strong>Tool results:</strong> file contents, command output and search results</li>
+</ul>
+<p>Each part is an estimate (about four characters per token), so treat the figures as approximate. The total is the size the provider measured, when it reports one, against the model's context window. In the desktop app, <code>/context</code> opens the panel behind the usage chip under the message box, and clicking the chip opens it too. Large tool results are usually what compaction trims first.</p>
+<h2 id="usage-across-chats">Usage across chats (/usage)</h2>
+<p>In the desktop app, <code>/usage</code> (or <strong>Show usage and spend</strong> in the command palette) opens a panel built from the chats saved on this computer. Nothing is sent anywhere.</p>
+<ul>
+<li><strong>Per day:</strong> the last 30 days, with replies, tokens in and out, and estimated cost.</li>
+<li><strong>Per project:</strong> every project folder (a worktree counts under its repository), all time, with its chats, tokens and cost.</li>
+<li><strong>Undated spend:</strong> subagents, reviews, and chats saved before replies recorded their own usage count toward projects and the all-time total, but not toward a day. The panel says how much that is.</li>
+<li><strong>Cost reminder:</strong> the same setting as Settings &gt; Agent Behavior &gt; Loop control. When one turn has cost more than the amount, Houston tells the agent to wrap up and summarize. It is a reminder, not a hard stop. 0 turns it off.</li>
+</ul>
+<p>Costs are estimates from each model's list price.</p>
+<p>In the terminal, <code>/usage</code> prints the same report as a compact table: the last 7 days (one row a day, with cost, replies, and tokens in and out), the top 5 projects of all time, and totals for the last 7 days, the last 30 days, and all time, plus the undated spend. It ends with the rate limits each provider reported this session (requests and tokens left, and when the window refills). The cost reminder is set with <code>costCeilingUsd</code> in settings.json there.</p>
+<h2 id="loop-scorecard">Loop scorecard (/scorecard)</h2>
+<p>The loop scorecard shows how each model has behaved across your chats. Houston works it out on this computer from the chats saved here, and nothing is sent anywhere. To count the failure signals below it reads the chats themselves, including their text and tool results, but it only ever shows counts, never anything from a chat.</p>
+<p>For each model:</p>
+<ul>
+<li><strong>Runs and averages:</strong> the chats it ran in, average steps and tool calls per run, total and per-run estimated cost, output tokens, and the tools it used most. Each reply counts toward the model that actually wrote it, so a chat you switched models in is split between them.</li>
+<li><strong>Clean finish:</strong> how often a chat's latest run finished on its own, rather than failing, being stopped, hitting a limit, or being cut off. A model you switched away from mid-chat may have no chat's latest run to rate, and then shows &quot;–&quot;.</li>
+<li><strong>Stopped short:</strong> every run that ended other than by finishing, by why: failed, stopped, step limit, output limit, stalled, or cost limit. These come from the record each run saves of why it stopped, so they are exact (chats from older versions of Houston may not have one).</li>
+<li><strong>Failure signals:</strong> signs worth a look, found by reading the chats:
+<ul>
+<li><strong>no reply:</strong> a run that ended before the model replied at all.</li>
+<li><strong>malformed tool calls:</strong> a tool call refused for invalid arguments or an empty edit.</li>
+<li><strong>repeated errors:</strong> the same tool failing the same way for the third time in a chat. For a command, that means the same command with the same output; a command that exits with an error code but prints nothing (a search with no match, say) isn't counted as failing.</li>
+<li><strong>tool calls as text:</strong> a reply that wrote a tool call out as text instead of making it. Code a reply quotes on purpose, such as an example of a call, isn't counted.</li>
+<li><strong>silent ends:</strong> a turn that ended on a tool result with no closing message. Chats saved by older versions of Houston, which didn't record every stop, are left out.</li>
+<li><strong>question bursts:</strong> a turn that asked you three or more questions before changing any file.</li>
+<li><strong>unchecked todos:</strong> a todo marked done whose check (tests, a build) never passed.</li>
+<li><strong>loosened tests:</strong> a turn that deleted, skipped, or weakened a test.</li>
+</ul></li>
+</ul>
+<p>The signals are heuristics: use them to spot a trend or to find a chat worth opening, not as a score. The chat's latest turn is left out of the turn-shape checks, since it may still be running. Figures are approximate.</p>
+<p>Every saved reply also records the version of Houston's own instructions that wrote it, the reasoning effort it asked for, and the Houston version, so a change in behavior can be traced to a prompt change, an effort change, or an upgrade. To compare prompt versions, tick <strong>Split each model by prompt version</strong> in the desktop panel, or run <code>/scorecard prompts</code> in the terminal: each model then gets a row per version (replies saved before Houston recorded one share a &quot;before prompt ids&quot; row, and chats with no reply yet share a &quot;no reply yet&quot; row).</p>
+<p>In the desktop app the scorecard opens from Settings &gt; Providers &amp; Models &gt; <strong>Open loop scorecard</strong>; in the terminal, <code>/scorecard</code> prints it.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/github-tools"><span>Previous</span>GitHub tools</a><a class="docs-next" href="/docs/checking-your-setup"><span>Next</span>Checking your setup (/doctor)</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -108,6 +170,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -142,13 +205,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -161,6 +227,7 @@
             <li><a href="/docs/what-a-session-cost" aria-current="page">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

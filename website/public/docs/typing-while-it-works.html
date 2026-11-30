@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Typing while it works (steering) | Houston docs</title>
   <meta name="description" content="You don't have to wait for a turn to finish before saying the next thing." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/typing-while-it-works" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "You don't have to wait for a turn to finish before saying the next thing.",
   "url": "https://houstoncode.ai/docs/typing-while-it-works",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -90,6 +90,7 @@
           <h2 id="toc-typing-while-it-works">On this page</h2>
           <ul>
             <li><a href="#in-the-desktop-app">In the desktop app</a></li>
+            <li><a href="#in-the-terminal">In the terminal</a></li>
             <li><a href="#special-cases">Special cases</a></li>
             <li><a href="#your-message-is-never-dropped">Your message is never dropped</a></li>
             <li><a href="#stopping">Stopping</a></li>
@@ -110,6 +111,14 @@
 <li>A steered message is labelled <strong>Steered</strong> in the transcript.</li>
 <li>Until it reaches the model, it waits as a chip above the message box, marked with the steer icon. Its × takes it back.</li>
 </ul>
+<h2 id="in-the-terminal">In the terminal</h2>
+<ul>
+<li>What you type shows on the activity line under the spinner. <code>Enter</code> steers the running turn; <code>Tab</code> <strong>queues</strong> the message instead, to be sent as the next turn when this one finishes.</li>
+<li><code>Shift-Enter</code>, <code>Alt-Enter</code> or <code>Ctrl-J</code> adds a line break, and a pasted block keeps its lines, so a follow-up can be several lines long. On the activity line a line break shows as <code>↵</code>.</li>
+<li>Each message still waiting is listed under the activity line: <code>steering next:</code> until it reaches the model, <code>queued:</code> until the turn ends. <code>Up</code> on an empty line takes the newest one back into what you are typing, to edit or drop; a steer the model has already read stays where it is.</li>
+<li><code>/queue</code> lists the queued messages, numbered, and works while the turn runs: <code>/queue drop &lt;n&gt;</code> removes one, <code>/queue send &lt;n&gt;</code> sends one to the turn now (it shows as <code>steering next:</code> until the model reads it), and <code>/queue clear</code> removes them all. A <code>/command</code> can't go into a running turn: it stays queued and runs once the turn ends.</li>
+<li>In screen-reader mode nothing is drawn under the activity line: each message is announced once as it is sent or queued, <code>Up</code> says what it took back, and <code>/queue</code> prints the list.</li>
+</ul>
 <h2 id="special-cases">Special cases</h2>
 <ul>
 <li><strong>The agent asked you something.</strong> While it waits on a question, <code>Enter</code> answers the question instead (the box says so), since the agent can't read anything else until it has your answer.</li>
@@ -120,7 +129,7 @@
 <ul>
 <li><strong>The turn finished first</strong> (you typed as the agent was wrapping up): the message is sent as the next one automatically, with no second <code>Enter</code>. Several such messages go together as one.</li>
 <li><strong>The turn ended another way</strong> (you pressed Stop, the provider failed after its retries, the turn hit its step limit): the message stays as a queued chip to send or clear.</li>
-<li><strong>Restarts:</strong> queued messages are saved with the chat, so quitting or restarting Houston keeps them.</li>
+<li><strong>Restarts:</strong> queued messages are saved with the chat, so quitting or restarting Houston keeps them. In the terminal, messages still waiting when Houston quits come back in the prompt the next time you open the chat, to edit or send.</li>
 <li><strong>Terminal interrupts:</strong> a message typed before you interrupt a turn is put back in the prompt for you to edit or send.</li>
 </ul>
 <h2 id="stopping">Stopping</h2>
@@ -133,7 +142,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -141,6 +150,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -175,13 +185,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -194,6 +207,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

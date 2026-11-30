@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Scheduled runs | Houston docs</title>
   <meta name="description" content="Ask the agent for a recurring (or one-time) background run, such as &quot;every morning at 9, run the tests and summarize failures&quot;, and it stores a schedule..." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/scheduled-runs" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Ask the agent for a recurring (or one-time) background run, such as \"every morning at 9, run the tests and summarize failures\", and it stores a schedule...",
   "url": "https://houstoncode.ai/docs/scheduled-runs",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -91,10 +91,12 @@
           <ul>
             <li><a href="#schedule-formats">Schedule formats</a></li>
             <li><a href="#managing-schedules">Managing schedules</a></li>
+            <li><a href="#when-houston-is-closed">When Houston is closed</a></li>
           </ul>
         </nav>
         <div class="prose">
-<p>Ask the agent for a recurring (or one-time) background run, such as &quot;every morning at 9, run the tests and summarize failures&quot;, and it stores a schedule with <code>schedule_run</code>. At each occurrence, a fresh session starts with the stored prompt, under the approval policy of the chat that created it.</p>
+<p>Ask the agent for a recurring (or one-time) background run, such as &quot;every morning at 9, run the tests and summarize failures&quot;, and it stores a schedule with <code>schedule_run</code>. At each occurrence, a fresh session starts with the stored prompt, under the approval policy of the chat that created it, capped at your default approval mode at the time it runs (Settings &gt; Permissions &gt; Approval mode). So a schedule made in a full-auto chat runs in auto-edit once your default is auto-edit, and lowering your default lowers every schedule's next run. A schedule made from a chat in one of Houston's worktrees runs in the main checkout instead, since that worktree goes away with its chat.</p>
+<p>You can schedule one yourself with <code>/loop [interval] &lt;prompt&gt;</code>: <code>/loop 10m check CI</code> runs &quot;check CI&quot; every 10 minutes as a background session in this chat's folder, on this chat's model and approval mode. The interval is <code>10m</code>, <code>2h</code> or <code>1d</code>, or any form below except <code>once</code> (<code>/loop daily at 09:00 summarize new issues</code>); without one it runs every 10 minutes. The run it makes is an ordinary scheduled run: the terminal's <code>/schedule</code> (below) and the desktop's Settings &gt; Scheduled runs list it, pause it, or delete it.</p>
 <h2 id="schedule-formats">Schedule formats</h2>
 <p>All times are local.</p>
 <ul>
@@ -105,18 +107,47 @@
 <li><code>once at YYYY-MM-DD HH:MM</code></li>
 </ul>
 <h2 id="managing-schedules">Managing schedules</h2>
+<p><strong>Settings &gt; Scheduled Runs</strong> (desktop) lists every schedule with its recurrence, folder, model, approval mode, next run, and how the last run went: still running, finished, failed (with the error), stopped at a limit, or stopped before it finished. A run that couldn't start says so, and one that was still going when Houston closed is shown as failed rather than left running. Each has:</p>
 <ul>
-<li><code>list_scheduled_runs</code> shows what's configured, with next and last fire times.</li>
-<li><code>cancel_scheduled_run</code> removes one.</li>
-<li>Creating or cancelling a schedule asks for approval.</li>
+<li><strong>Pause</strong> / <strong>Resume</strong>: a paused schedule is kept but never runs. Resuming picks up from now, so the runs it missed while paused don't all start at once.</li>
+<li><strong>Run now</strong>: starts one run immediately as a background chat, without moving the next planned run.</li>
+<li><strong>Delete</strong>, after you confirm.</li>
 </ul>
-<p><strong>When they fire.</strong> Schedules survive restarts and fire while Houston (the desktop app or the terminal) is running. It's an in-app scheduler, not OS cron: an occurrence missed while Houston was closed fires once at the next launch.</p>
+<p><strong>New scheduled run</strong> opens a form: the task each run starts with, an optional name, when it runs (checked as you type, showing the first run time), the folder, the model, and the approval mode (Plan mode by default). A run that needs your approval waits in its chat until you answer. As with schedules the agent creates, a run never uses a looser mode than your default at the time it runs.</p>
+<p><strong>In the terminal,</strong> <code>/schedule</code> (or <code>/schedules</code>) shows the same list, numbered, with each run's schedule, next run, folder, model, approval mode, and how its last run went. <code>/schedule pause &lt;n&gt;</code>, <code>resume &lt;n&gt;</code>, <code>run &lt;n&gt;</code> (run now), and <code>delete &lt;n&gt;</code> (asks first) act on one, and <code>show &lt;n&gt;</code> prints its whole task. <code>/schedule add</code> asks the same questions as the form, one at a time, with the same defaults (this folder, this chat's model, Plan mode) and the same checks, re-asking a schedule it can't read, and confirms before saving. Full auto gets a warning first, since no one is there to approve.</p>
+<p>The agent manages the same list:</p>
+<ul>
+<li><code>list_scheduled_runs</code> shows what's configured, with next and last fire times (or &quot;paused&quot;) and how the last run went.</li>
+<li><code>cancel_scheduled_run</code> removes one.</li>
+<li>Creating or cancelling a schedule is a change like a file edit: it asks in ask mode and runs without asking in auto-edit and full auto. Creating one always asks, in every mode, once the chat has read text from outside (a web page, a GitHub body, an MCP result).</li>
+</ul>
+<p><strong>When they fire.</strong> Schedules survive restarts and fire while Houston (the desktop app or the terminal) is running. An occurrence missed while Houston was closed fires once at the next launch, unless the schedule daemon below is on. If a schedule's folder has been deleted or moved, each occurrence is recorded as its last run (&quot;the folder ... no longer exists&quot;) without starting a chat; the schedule keeps its place until you delete it.</p>
+<h2 id="when-houston-is-closed">When Houston is closed</h2>
+<p>Turn on <strong>Run scheduled runs when Houston is closed</strong> under Settings &gt; Scheduled runs to have them fire on time anyway.</p>
+<ul>
+<li><strong>What it sets up.</strong> A small background process starts when you log in (a LaunchAgent on macOS, a systemd user service on Linux, an entry in your user's Run key on Windows), for your user only and without admin rights. It runs the Houston app with no window, so it uses the keys you saved in the app.</li>
+<li><strong>How its runs behave.</strong> Each fires as a background chat, like one started from the terminal: anything that needs your approval is declined, and ask_user gets &quot;use your best judgment&quot;. Open the chat afterwards to see what it did.</li>
+<li><strong>Opening Houston while it runs.</strong> On macOS the daemon is the app itself, so the Dock, Finder, Spotlight and <code>houston://</code> links reach it first; it passes each one on to the app, which opens (or comes forward) as usual.</li>
+<li><strong>While Houston is open,</strong> the app fires scheduled runs itself and the daemon waits. An occurrence is only ever fired once, whichever of them gets to it.</li>
+<li><strong>Turning it off</strong> stops the process and removes it from login. After an update moves the app, Houston points the login item at the new copy the next time it opens.</li>
+</ul>
+<p>From the terminal, the daemon reads keys from <code>cli-credentials.json</code>. It starts at login without your shell, so a key you only export there (<code>ANTHROPIC_API_KEY</code>, <code>HOUSTON_API_KEY_&lt;ID&gt;</code>, ...) never reaches it. <code>install</code> refuses while a provider your saved schedules use, or your default model's provider, has its key only there, and names the <code>houston providers set-key &lt;id&gt;</code> command that stores it; for any other provider it only warns. A key is never copied into the login item itself.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>houston schedule-daemon</code></td><td>runs it in the foreground until Ctrl-C</td></tr>
+<tr><td><code>houston schedule-daemon install</code></td><td>starts it at login, and now</td></tr>
+<tr><td><code>houston schedule-daemon uninstall</code></td><td>stops it and removes it from login</td></tr>
+<tr><td><code>houston schedule-daemon status</code></td><td>says whether it is installed and running</td></tr>
+</tbody>
+</table></div>
+<p>One daemon runs per profile; a second one exits at once. The app and the terminal use the same login item, so neither replaces the other's: <code>install</code> refuses while the app's is on, and the app leaves one the terminal installed alone. On Windows, <code>install</code> refuses a profile moved with <code>HOUSTON_DATA_DIR</code>, which a login entry there can't keep.</p>
         </div>
-        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/watching-work-you-sent-off"><span>Previous</span>Watching work you sent off (/spawned)</a><a class="docs-next" href="/docs/skills"><span>Next</span>Skills</a></nav>
+        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/background-tasks-in-the-terminal"><span>Previous</span>Background tasks in the terminal (/tasks)</a><a class="docs-next" href="/docs/customize-page"><span>Next</span>Customize page</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -124,6 +155,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -158,13 +190,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs" aria-current="page">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -177,6 +212,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

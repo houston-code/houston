@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Custom subagents | Houston docs</title>
   <meta name="description" content="A subagent works on a task in its own fresh context and reports back, keeping the main conversation clean." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/custom-subagents" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A subagent works on a task in its own fresh context and reports back, keeping the main conversation clean.",
   "url": "https://houstoncode.ai/docs/custom-subagents",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -95,12 +95,13 @@
             <li><a href="#seeing-what-a-subagent-did">Seeing what a subagent did</a></li>
             <li><a href="#step-budget">Step budget</a></li>
             <li><a href="#follow-ups-and-nesting">Follow-ups and nesting</a></li>
+            <li><a href="#background-agents">Background agents</a></li>
             <li><a href="#running-one-yourself">Running one yourself</a></li>
           </ul>
         </nav>
         <div class="prose">
 <p>A subagent works on a task in its own fresh context and reports back, keeping the main conversation clean.</p>
-<p><strong>Define one</strong> with a Markdown file at <code>.houston/agents/&lt;name&gt;.md</code>: frontmatter <code>description</code> plus a system-prompt body. The main agent dispatches it by name with <code>dispatch_agent</code>.</p>
+<p><strong>Define one</strong> with a Markdown file at <code>.houston/agents/&lt;name&gt;.md</code>: frontmatter <code>description</code> plus a system-prompt body. The main agent dispatches it by name with <code>dispatch_agent</code>. One in <code>~/.houston/agents/</code> is available in every project; a project's agent wins if both use the same name.</p>
 <h2 id="frontmatter-options">Frontmatter options</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Key</th><th>Effect</th></tr></thead>
@@ -110,12 +111,14 @@
 <tr><td><code>model:</code></td><td>pins it to a (usually cheaper) sibling model from the current provider; unknown ids fall back to the chat's model</td></tr>
 <tr><td><code>max_turns:</code></td><td>a hard limit on its steps (a whole number up to 500) that never extends</td></tr>
 <tr><td><code>write: true</code></td><td>gives it the writable tier (see below)</td></tr>
+<tr><td><code>disabled: true</code></td><td>switches it off without deleting it (also works for skills and commands)</td></tr>
 </tbody>
 </table></div>
 <h2 id="read-only-and-writable">Read-only and writable</h2>
 <ul>
 <li><strong>Read-only by default.</strong> A subagent can't edit files or run commands.</li>
-<li><strong>Writable</strong> (<code>write: true</code>) subagents are dispatched with <code>dispatch_writable_agent</code>, which asks for approval because it grants write access. One approval covers the whole delegated task's local actions, confined to the project.</li>
+<li><strong>Writable</strong> (<code>write: true</code>) subagents are dispatched with <code>dispatch_writable_agent</code>, which asks for approval because it grants write access. One approval covers the whole delegated task's local actions, confined to the project. Since that includes running shell commands, it asks wherever shell commands ask: in every mode except full auto, auto-approve edits included. &quot;Allow for this chat&quot; on it, or an allow rule, stops the asking.</li>
+<li><strong>Its report comes with evidence.</strong> A writable subagent works under the same rules as the main agent about tests: it never deletes, skips, or weakens one to pass, and never calls unchecked work tested. Its report reaches the main agent followed by what its tools actually ran and changed (each command with its exit code, and the files it edited), so a claim like &quot;all tests pass&quot; can be checked against the commands behind it.</li>
 </ul>
 <h2 id="permissions-still-apply">Permissions still apply</h2>
 <p>Inside either tier, your permission rules work exactly as for the main agent:</p>
@@ -125,10 +128,10 @@
 </ul>
 <p><strong>Network.</strong> Either tier can use <code>web_fetch</code> and <code>web_search</code>, and every network request asks you for approval per destination, like the main agent's own calls. A denial comes back to the subagent as its tool result. A subagent's shell commands never get network access.</p>
 <p><strong>Unsandboxed hosts.</strong> On a host without an OS-enforced sandbox (such as Windows), each shell command a writable subagent runs would run unconfined, so each asks for its own approval too.</p>
-<p><strong>Cost.</strong> Tokens a subagent spends roll into the conversation's usage meter, priced at the model it actually ran on.</p>
+<p><strong>Cost.</strong> Tokens a subagent spends roll into the conversation's usage meter, priced at the model it actually ran on, one request at a time like the main agent's. They count toward the run's cost reminder and cost limit (<code>--max-cost</code>) as they're spent, so a subagent working when the run reaches one is told to wrap up too, and at the limit its next step is its last.</p>
 <h2 id="seeing-what-a-subagent-did">Seeing what a subagent did</h2>
 <p><strong>While it works,</strong> its row in the desktop app lists each step as it happens (what it read, searched, edited, or ran, with the outcome: lines read, matches found, a command's exit code, an edit's line counts) and shows its model, step count, time, and tokens. A nested agent gets its own indented block.</p>
-<p><strong>When it finishes,</strong> the row collapses to a summary: model, steps, time, cost, and its id (like <code>ag1</code>). Expand it for three tabs:</p>
+<p><strong>When it finishes,</strong> the row collapses to a summary: model, steps, time, cost, and its id (like <code>ag1</code>). A check means it finished with a whole report. A warning (<code>!</code>) means its report is partial or missing: it stopped at its step limit or <code>max_turns</code>, stopped after repeating itself, was cut off at the model's output limit, or ended without writing a report. The main agent is told the same in the result it gets back. Expand it for three tabs:</p>
 <ul>
 <li><strong>Report:</strong> the agent's report, rendered.</li>
 <li><strong>Steps:</strong> each step expands to its result, or an edit's real diff.</li>
@@ -136,20 +139,30 @@
 </ul>
 <p><strong>Open transcript</strong> shows the whole run in order in a side panel, with a Copy as Markdown button. A review's row links to the same view for each of its reviewers.</p>
 <p><strong>Saved with the chat,</strong> so it's there after a restart. Settings &gt; Agent Behavior &gt; Loop control sets how much a chat keeps (4 MB by default). Past that, the oldest subagents keep their task, steps, and report but drop step results and diffs.</p>
-<p><strong>In the terminal,</strong> a line is printed per step under the dispatch (a review's reviewers only with <code>/verbose</code>), then the report. <code>--json</code> emits <code>subagent_start</code>, <code>subagent_step</code>, and <code>subagent_end</code>.</p>
+<p><strong>In the terminal,</strong> a start line is printed under the dispatch, then an end line marked the same way (a check, or <code>!</code> for a partial or missing report), then the report. While agents run, a live panel under the activity line shows each one: its name, how many steps it has taken, how long it has run, and the step it is on, updated in place. Press Enter on an empty line to watch their steps live, full screen (<code>q</code> closes it; it also closes by itself when an approval or question needs you). The steps themselves are printed as lines only under <code>/verbose</code> (a review's reviewers only then) and in screen-reader mode, which has no panel. <code>--json</code> emits <code>subagent_start</code>, <code>subagent_step</code>, and <code>subagent_end</code> (whose <code>outcome</code> is <code>done</code>, <code>limit</code>, <code>empty</code>, or <code>error</code>).</p>
 <h2 id="step-budget">Step budget</h2>
 <p>A subagent works under the same step budget as the main agent:</p>
 <ul>
 <li>the &quot;Steps per turn&quot; setting, extended in the same chunks while it's still finding things out or making edits, up to the same hard limit, with the same loop detection</li>
 <li>near the end it's told to wrap up, and its last step can't run tools, so it always ends with a report of what it has</li>
+<li>loop detection sees what the main agent's does: the same file read again with nothing changed, and a file edited back and forth between the same versions</li>
 <li>a custom agent's <code>max_turns</code> replaces all of this with a fixed limit</li>
 <li>a review's agents keep the base budget without extending, since a review runs many at once</li>
+<li>if its history grows too large for the model's context window, older tool output is trimmed and the step retried; if it still doesn't fit (or the model fails partway), it returns what it had found so far, marked as cut off, and can still be resumed</li>
 </ul>
 <h2 id="follow-ups-and-nesting">Follow-ups and nesting</h2>
 <ul>
 <li><strong>Resume.</strong> The main agent can pass a subagent's id back as <code>resume</code> to send a follow-up into that subagent's context instead of starting over. Ids last for the app session; the saved record doesn't make an agent resumable after a restart.</li>
 <li><strong>Cheaper legwork.</strong> A dispatch can pass <code>model</code> to run one-off work on a cheaper sibling model.</li>
-<li><strong>One level of nesting.</strong> A dispatched agent may dispatch its own nested read-only researchers (never writable, and no deeper).</li>
+<li><strong>One level of nesting.</strong> A dispatched agent may dispatch its own nested read-only researchers (never writable, and no deeper). They run one at a time.</li>
+</ul>
+<h2 id="background-agents">Background agents</h2>
+<p>A dispatch can pass <code>background: true</code> to run the agent while the main agent keeps working, instead of waiting for its report.</p>
+<ul>
+<li><strong>It returns at once</strong> with an id (like <code>bg1</code>). The agent's report arrives as a Houston note at the main agent's next step, or the main agent can wait for it with <code>wait_for</code>.</li>
+<li><strong>Same rules as any dispatch.</strong> A writable one still asks for approval when it is dispatched, its permission rules and consent prompts work the same, and it counts toward the run's cost limit. At most 4 work at once; it can't be combined with <code>resume</code>.</li>
+<li><strong>You see it live.</strong> Its row streams its steps as usual, in every client, and the finished record is saved with the chat.</li>
+<li><strong>It never outlives the turn.</strong> If the main agent finishes while one is still working, Houston waits for it (a notice says so) and hands over its report before the turn ends. <strong>Stop</strong> stops it along with the turn. In the terminal, <code>/tasks kill &lt;n&gt;</code> stops just that agent: the main agent gets what it had, marked as stopped by you.</li>
 </ul>
 <h2 id="running-one-yourself">Running one yourself</h2>
 <p><code>/agent &lt;name&gt; &lt;task&gt;</code> hands a job to one of your agents directly, instead of describing it and hoping the right one gets picked. It works in the desktop app and the terminal. <code>/agent</code> alone (or <code>/agents</code>) lists them.</p>
@@ -158,7 +171,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -166,6 +179,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -200,13 +214,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents" aria-current="page">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -219,6 +236,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>How hard the model thinks (/reasoning) | Houston docs</title>
-  <meta name="description" content="Default: high, since coding and long multi-step work gain the most from deeper thinking." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="description" content="Type ultrathink anywhere in a message to run that one turn at the highest reasoning level (xhigh, or high on a model without that tier), whatever the chat..." />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/how-hard-the-model-thinks" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Houston" />
   <meta property="og:title" content="How hard the model thinks (/reasoning) | Houston docs" />
-  <meta property="og:description" content="Default: high, since coding and long multi-step work gain the most from deeper thinking." />
+  <meta property="og:description" content="Type ultrathink anywhere in a message to run that one turn at the highest reasoning level (xhigh, or high on a model without that tier), whatever the chat..." />
   <meta property="og:url" content="https://houstoncode.ai/docs/how-hard-the-model-thinks" />
   <meta property="og:image" content="https://houstoncode.ai/assets/og.png" />
   <meta property="og:image:width" content="1200" />
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="How hard the model thinks (/reasoning) | Houston docs" />
-  <meta name="twitter:description" content="Default: high, since coding and long multi-step work gain the most from deeper thinking." />
+  <meta name="twitter:description" content="Type ultrathink anywhere in a message to run that one turn at the highest reasoning level (xhigh, or high on a model without that tier), whatever the chat..." />
   <meta name="twitter:image" content="https://houstoncode.ai/assets/og.png" />
 
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
@@ -33,10 +33,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "How hard the model thinks (/reasoning)",
-  "description": "Default: high, since coding and long multi-step work gain the most from deeper thinking.",
+  "description": "Type ultrathink anywhere in a message to run that one turn at the highest reasoning level (xhigh, or high on a model without that tier), whatever the chat...",
   "url": "https://houstoncode.ai/docs/how-hard-the-model-thinks",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -101,12 +101,21 @@
 <li><strong>Every reasoning model.</strong> It applies to every model that supports reasoning. When the model you're on doesn't, Houston says so plainly, since a setting that silently does nothing looks like a bug.</li>
 <li><strong>Desktop app:</strong> the same setting is in the reasoning menu next to the model picker. Changing it while the agent works applies from its next step.</li>
 </ul>
+<h2 id="one-turn-at-full-depth">One turn at full depth (ultrathink)</h2>
+<p>Type <code>ultrathink</code> anywhere in a message to run that one turn at the highest reasoning level (<code>xhigh</code>, or <code>high</code> on a model without that tier), whatever the chat is set to. Houston also tells the model you asked for deeper reasoning, so the request still reaches a model with no higher level to move to.</p>
+<ul>
+<li><strong>One turn only.</strong> The chat's own setting and your default are not changed, and the next message runs at the chat's level again.</li>
+<li><strong>While the agent works.</strong> Sent mid-turn, it raises the rest of that turn.</li>
+<li><strong>Using the word, not mentioning it.</strong> A quoted &quot;ultrathink&quot;, the word in code, or the word inside a file name, path, or flag does nothing.</li>
+<li><strong>What you see.</strong> While the word is in your draft, a line under it says what it will do: raise this turn, nothing new because the chat is already at the highest level, or nothing to raise because the model has no reasoning level. The word itself is also coloured, in the desktop app and the terminal, when it will raise the turn. On a model whose top level is <code>high</code>, a chat already at <code>high</code> counts as already at the highest level.</li>
+<li><strong>Cost.</strong> A higher level uses more tokens and takes longer per step. With Claude models, changing the level for a turn also means that turn's request does not reuse the cached conversation.</li>
+</ul>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/how-long-a-turn-runs"><span>Previous</span>How long a turn runs</a><a class="docs-next" href="/docs/being-told-when-it-needs-you"><span>Next</span>Being told when it needs you</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -114,6 +123,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -148,13 +158,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -167,6 +180,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

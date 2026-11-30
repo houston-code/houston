@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Approval modes and permissions | Houston docs</title>
   <meta name="description" content="Approval is layered: a mode for the chat, permission rules that refine it, and guardrails that projects and administrators can add." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/approval-modes-and-permissions" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Approval is layered: a mode for the chat, permission rules that refine it, and guardrails that projects and administrators can add.",
   "url": "https://houstoncode.ai/docs/approval-modes-and-permissions",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -121,74 +121,92 @@
 <h2 id="plan-mode">Plan mode</h2>
 <p>The agent researches and proposes a plan; writes and shell commands are blocked. You accept the plan, request changes, or reject it.</p>
 <ul>
-<li><strong>Checks it can run.</strong> The plan lists the checks it will run, and under them Houston shows whether they can run on this machine: whether the runtimes and dependencies are installed, and whether shell commands can reach the network to install them (for example, &quot;choose Allow for run on the install command&quot;).</li>
-<li>Houston works this out from the machine without running anything, and tells the agent about any problem when you accept, so it can say a check couldn't run instead of claiming it did.</li>
-<li><strong>Switching is immediate.</strong> Turning Plan mode on or off takes effect at once, even mid-turn, and Houston tells the agent before its next step.</li>
+<li><p><strong>In the terminal</strong>, you can also edit the plan in your editor (<code>$EDITOR</code>) before it runs, with edits applied automatically or approving each one. With no editor set, or if you save an empty plan, nothing is accepted and the choices come back; an empty &quot;Suggest changes&quot; note brings them back too, rather than rejecting the plan.</p></li>
+<li><p><strong>Answering a question in the terminal</strong>: Enter with nothing typed asks again rather than sending an empty answer, and on a list where you tick several options, Enter with nothing ticked says to tick one first (space ticks). Ctrl-D dismisses the question, and the agent is told you did. Answers, notes, and edited plans are capped at the same length as in the app.</p></li>
+<li><p><strong>Checks it can run.</strong> The plan lists the checks it will run, and under them Houston shows whether they can run on this machine: whether the runtimes and dependencies are installed, and whether shell commands can reach the network to install them (Houston asks once per chat, the first time a command fails without network).</p></li>
+<li><p>Houston works this out from the machine without running anything, and tells the agent about any problem when you accept, so it can say a check couldn't run instead of claiming it did.</p></li>
+<li><p><strong>Switching is immediate.</strong> Turning Plan mode on or off takes effect at once, even mid-turn, and Houston tells the agent before its next step.</p></li>
 </ul>
 <h2 id="guardrails-in-full-auto">Guardrails in full auto</h2>
 <p>The sandbox can read your whole filesystem, so a few controls hold even in full auto:</p>
 <ul>
 <li><strong>Network, per destination.</strong> Approving a fetch to one host doesn't open egress to another. See &quot;Network calls in full auto&quot; below.</li>
 <li><strong>Shell network stays on the allowlist.</strong> Shell commands reach package registries and code hosts (plus any domains you add) through the egress allowlist. When one tries a host that isn't on it, the connection is refused and Houston asks whether to allow that host for this chat. When you allow it, the agent retries the command if that's safe. Blanket outbound access is never automatic: with egress set to &quot;All domains&quot;, shell commands start offline and Houston asks once, the first time one fails for lack of network (the <strong>shell-network consent</strong>).</li>
-<li><strong>Paths outside the project.</strong> A shell command that names one, quoted or not, asks first. <code>/dev/null</code> and the temp directory the sandbox can already write to don't count.</li>
-<li><strong>Reading a credential file</strong> (a <code>.env</code>, a private key, <code>.aws/credentials</code>, and the like) asks, even though reads otherwise never do. &quot;Allow for run&quot; on that prompt stops it asking about credential reads for the rest of the conversation, and an <code>allow</code> permission rule opts a path in permanently.</li>
+<li><strong>Paths outside the project.</strong> A shell command that names one, quoted or not, asks first. <code>/dev/null</code> and the temp directory the sandbox can already write to don't count. A change of directory whose target the command doesn't spell out (a bare <code>cd</code>, <code>cd -</code>, <code>popd</code>, <code>cd &quot;$DIR&quot;</code>) asks too, as does a path climbing out through <code>$PWD</code> or a glob (<code>$PWD/..</code>, <code>.[.]/x</code>), and so does every command while the shell's working directory, which carries over between commands, is outside the project. For a command that names an outside path, an <code>allow</code> rule skips this only when it names that path itself, or is exact for the command. While the working directory is outside the project, no <code>allow</code> rule skips it.</li>
+<li><strong>Reading a credential file</strong> (a <code>.env</code>, a private key, <code>.aws/credentials</code>, and the like) asks, even though reads otherwise never do. &quot;Allow for this chat&quot; on that prompt stops it asking about credential reads for the rest of the conversation, and an <code>allow</code> permission rule opts a path in permanently. A file reached through a symlink counts by where the link leads, so reading <code>notes.txt</code> that points at <code>.env</code> asks too.</li>
 <li><strong>Changing a credential file</strong> asks too: a file edit that writes one, or a shell command that redirects into, copies over, edits in place, or removes one (<code>&gt; .env</code>, <code>cp .env.example .env</code>, <code>sed -i … .env</code>, <code>rm .env</code>). Templates such as <code>.env.example</code> don't count.</li>
+<li><strong>Changing a project control file</strong> asks every time: anything under <code>.houston/</code>, <code>.vscode/</code>, <code>.idea/</code>, <code>.husky/</code>, <code>.devcontainer/</code>, <code>.github/workflows/</code>, or <code>.github/actions/</code>, and any <code>.envrc</code> or <code>.mcp.json</code>. These run code outside the sandbox later (an editor task, a direnv script, a git hook, a Houston plugin, a CI job) or change Houston's own settings for the folder. A file edit or a shell command that writes one (<code>echo x &gt; .envrc</code>, <code>cp t.json .vscode/tasks.json</code>) asks in every mode, and &quot;Allow for this chat&quot; doesn't cover it. Only an <code>allow</code> rule for that path skips the prompt (&quot;Always allow&quot; on the prompt saves one for the exact file).</li>
 <li><strong>Git hooks and settings that run programs.</strong> See &quot;Git hooks and settings&quot; below.</li>
 </ul>
 <h2 id="git-hooks-and-settings">Git hooks and settings</h2>
 <p>Shell commands can write anywhere in the project, <code>.git</code> included, so everyday git keeps working in full auto: commits, <code>git config</code>, <code>git push -u</code>, hook installers, submodules. A few things in <code>.git</code> are programs that git runs by itself, though: hooks, and settings such as <code>core.fsmonitor</code> or a filter driver. Your own terminal's git (or a shell prompt that runs <code>git status</code>) would run them outside the sandbox, and neither <code>git status</code> nor a diff shows them.</p>
-<p>So after each shell command Houston checks for those and nothing else:</p>
+<p>So after each shell command (and each verification command it runs when the agent stops) Houston checks for those and nothing else:</p>
 <ul>
 <li><strong>Nothing to see for ordinary git.</strong> Your name and email, remotes, and upstream branches never count, and a command that doesn't touch <code>.git</code> costs a few file checks.</li>
 <li><strong>Husky's setup is noted, not asked about.</strong> Its hooks folder (<code>.husky</code>) is checked in, so you can read what it runs.</li>
 <li><strong>Anything else pauses once</strong> and lists what changed: a new or changed hook, a setting that names a program, a nested repository registered as a submodule that carries one, or a file that points git at another folder's settings. <strong>Undo</strong> puts back only those items (other changes the same command made stay), and <strong>Keep</strong> leaves them, for example a hook tool you meant to install. If you keep something, the reply says how to remove it by hand later.</li>
 <li><strong>Headless runs and runs nobody is watching</strong> undo the change and say so, since nobody can approve it.</li>
-<li><strong>File edits</strong> to <code>.git/hooks/…</code>, <code>.git/config</code>, or similar ask first, like credential files do.</li>
+<li><strong>File edits</strong> to <code>.git/hooks/…</code>, <code>.git/config</code>, or similar ask every time, like project control files do: full auto and &quot;Allow for this chat&quot; don't cover them, only an <code>allow</code> rule for the path. That holds through a symlink too, so editing <code>g/config</code> where <code>g</code> points at <code>.git</code> asks. A file edit that lands in <code>.git</code> (by that path, or through a link that leads there) is also checked afterwards the same way as a shell command. What an edit you approved wrote isn't asked about a second time, but anything else that changed in <code>.git</code> meanwhile is.</li>
+<li><strong>Undo puts back only what it listed.</strong> Anything that appears while the question is open (from a background command, say) is asked about at the next check.</li>
 </ul>
-<p>The check runs after the command, so a program that a shell prompt ran in the moment between the command finishing and the question appearing has already run. A background command is checked when its output is read or it is stopped.</p>
+<p>The check runs after the command, so a program that a shell prompt ran in the moment between the command finishing and the question appearing has already run. A background command is checked when its output is read, when the agent waits for it, when it is stopped, and when you move a running command to the background.</p>
 <h2 id="network-calls-in-full-auto">Network calls in full auto</h2>
 <p>GitHub reads run without asking: <code>gh_pr_list</code>, <code>gh_pr_view</code>, <code>gh_pr_checks</code>, <code>gh_issue_list</code>, <code>gh_issue_view</code>, <code>gh_run_list</code>, <code>gh_run_view</code>.</p>
-<p>Everything else asks once per destination, and &quot;Allow for run&quot; covers only that destination (the prompt says which):</p>
+<p>Everything else asks once per destination, and &quot;Allow for this chat&quot; covers only that destination (the prompt says which):</p>
 <ul>
 <li><strong><code>web_fetch</code></strong> asks once per site, and <strong><code>web_search</code></strong> once per chat. Settings → Permissions → <strong>Web reads in full auto</strong> can let these run without asking. Either way, a URL or query carrying a credential is refused.</li>
-<li><strong><code>view_localhost</code></strong> asks once per host, since a page can load from the internet. A call that clicks or types (<code>steps</code>) asks once more per host.</li>
+<li><strong><code>view_localhost</code></strong> asks once per host, since a page can load from the internet. A call that clicks or types (<code>steps</code>) asks once more per host. <strong><code>browser_session</code></strong> shares those grants: opening or reading a page asks once per host, and <code>act</code> asks once more, for the host the session is on.</li>
 <li><strong>GitHub writes</strong> (open a PR or issue, comment, review, reopen, mark ready or draft) share one grant per repository, so allowing a comment on one repository never allows anything on another. The repository is the one <code>gh</code> would pick (your <code>gh repo set-default</code> choice included), and every call is told to use exactly that one, so pointing the remotes or the default repository elsewhere asks again.</li>
 <li><strong>Merging a PR, closing a PR or issue, checking out a PR, and creating a repository</strong> each ask on their own: allowing a comment never allows a merge.</li>
 </ul>
 <h2 id="throwing-away-work-always-asks">Throwing away work always asks</h2>
 <p>These ask in every mode, full auto included. The sandbox keeps commands inside the project, but the project is exactly what these destroy, and undo doesn't cover shell commands.</p>
 <ul>
-<li><code>git reset --hard</code>, a forced <code>git clean</code>, <code>git checkout -- .</code>, or <code>git restore</code> of your changes</li>
+<li><code>git reset --hard</code>, a forced <code>git clean</code>, <code>git checkout -- .</code>, <code>git checkout HEAD src</code> or <code>git checkout &lt;file&gt;</code>, or <code>git restore</code> of your changes</li>
 <li><code>rm -r</code> of anything but build output and dependencies (<code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>target</code>, <code>__pycache__</code>, and the like are fine)</li>
 <li><code>find … -delete</code></li>
-<li>deleting a branch or a stash, rewriting history</li>
+<li>deleting a branch or a stash (<code>git branch -D</code>, <code>git update-ref -d</code>), rewriting history</li>
 <li>a forced or deleting <code>git push</code></li>
+<li>wiping a database: <code>prisma migrate reset</code>, <code>rails db:drop</code> or <code>db:reset</code>, <code>manage.py flush</code>, <code>artisan migrate:fresh</code>, <code>dropdb</code>, and <code>DROP</code>, <code>TRUNCATE</code>, or an unfiltered <code>DELETE FROM</code> handed to <code>psql</code>, <code>mysql</code>, or <code>sqlite3</code> (also <code>FLUSHALL</code> in <code>redis-cli</code>)</li>
+<li>removing Docker volumes (<code>docker volume rm</code>, <code>docker compose down -v</code>) and tearing down infrastructure (<code>terraform destroy</code>, <code>kubectl delete namespace</code>)</li>
 </ul>
-<p>Quoting a word, splitting it across lines, or running it through <code>bash -c</code> doesn't hide one. &quot;Allow for run&quot; doesn't stop these asking; an <code>allow</code> permission rule for that exact command does (the &quot;Always allow&quot; choice on the prompt saves one).</p>
+<p>Quoting a word, splitting it across lines, or running it through <code>bash -c</code> doesn't hide one. &quot;Allow for this chat&quot; doesn't stop these asking, so the prompt doesn't offer it, and allowing takes a deliberate second step: in the terminal you type <code>yes</code>, in the desktop app you click the allow button a second time (or press <code>Y</code> twice). An <code>allow</code> permission rule skips the prompt only when it is exact for the command, or its pattern names the destructive part (<code>git push --force*</code>): a prefix like <code>git push</code> doesn't. The &quot;Always allow&quot; choice on the prompt saves an exact rule for that command.</p>
+<p>The prompt says when this is why it is asking, and likewise when a command reaches outside the project folder (which also asks in every mode), in the app, the terminal, and an editor. An unattended <code>houston -p</code> run names the reason on the line where it denies the command.</p>
 <h2 id="which-mode-a-new-install-starts-in">Which mode a new install starts in</h2>
 <ul>
 <li><strong>Full auto</strong> where the sandbox confines shell commands: macOS, and Linux with bubblewrap.</li>
 <li><strong>Ask every time</strong> where it can't (Windows, or Linux without bubblewrap), since every command would run unconfined.</li>
 </ul>
-<p>An existing install keeps the mode it last used. The desktop app and the terminal start in the same saved mode. <code>--approval</code> or <code>--full-auto</code> overrides it for one terminal session, and a headless run starts in plan unless told otherwise.</p>
+<p>An existing install keeps the mode it last used. The desktop app and the terminal start in the same saved mode. <code>--approval</code> or <code>--full-auto</code> overrides it for one terminal session (<code>--approval</code> takes <code>plan</code>, <code>ask</code>, <code>auto-edit</code>, or <code>full-auto</code>; any other value stops with a usage error), and a headless run starts in plan unless told otherwise.</p>
 <h2 id="approving-a-call">Approving a call</h2>
 <p>On any single tool call you can:</p>
 <ul>
-<li><strong>approve once</strong></li>
-<li><strong>deny</strong></li>
-<li><strong>allow for the run:</strong> auto-approve that kind of tool for the rest of the conversation (for a network call, just that one destination, which the prompt names)</li>
-<li><strong>always allow / always deny:</strong> save a permission rule so the choice persists</li>
+<li><strong>allow once:</strong> run this one call</li>
+<li><strong>deny:</strong> refuse this one call</li>
+<li><strong>allow for this chat:</strong> auto-approve that kind of tool for the rest of this chat, in this turn and later ones (for a network call, just that one destination, which the prompt names). A few calls get a grant of their own, because each starts work that keeps going without you: <code>schedule_run</code>, <code>spawn_session</code>, and <code>dispatch_writable_agent</code> are each covered only by &quot;Allow for this chat&quot; on that same tool, never by one on a file edit (or on each other). An MCP grant covers that one server's tools, not every server's. The grant is kept in memory only: quitting Houston (the app, or that terminal session) ends it, and deleting the chat forgets it. On a shell command it never grants network: commands still run offline until you answer the separate network question. A few prompts keep asking anyway: a command that reaches outside the project or can throw away work, a memory save after the chat took in outside text, and anything a permission <code>ask</code> rule covers.</li>
+<li><strong>always allow / always deny:</strong> save a permission rule so the choice persists across chats and restarts</li>
 </ul>
+<p><strong>Keys in the desktop app.</strong> A waiting approval answers to <code>Y</code> (allow once), <code>A</code> (allow for this chat) and <code>N</code> (deny, with any reason typed in the box below), shown on the buttons. When several prompts wait at once (subagents working in parallel), each says which it is, &quot;Approval 2 of 5&quot;, oldest first; the terminal shows the same count. The keys work whenever you are not typing in a text box. When the prompt appears and the message box is empty and idle, the prompt takes the keyboard, and gives it back once answered. With several prompts waiting, the keys answer the first. The two &quot;always&quot; choices have no key, so a stray key press never saves a rule.</p>
+<p><strong>What was saved.</strong> After &quot;Always allow&quot; or &quot;Always deny&quot;, a note at the bottom of the window names each rule exactly as it was saved (a shell command is saved as its command prefixes, a web fetch as the site), with <strong>Undo</strong> to remove it again and <strong>Permissions</strong> to open Settings &gt; Permissions. Undo removes the rule from your saved rules; the run already under way keeps using it until it ends. If an existing rule already covered the call, the note says so and nothing new is saved. In the terminal, the answered prompt reads &quot;Always allowed (rule saved)&quot; or &quot;Always denied (rule saved)&quot;; <code>/permissions</code> lists the rule and <code>/permissions remove &lt;n&gt;</code> removes it.</p>
+<p><strong>What you approve is what runs.</strong> A shell command is shown in full under the prompt, never cut to fit, and a memory about to be saved shows its description and body. A new session, a scheduled run, or a writable subagent shows the prompt it will start from (and a scheduled run, when it runs), and an MCP tool call shows the arguments it sends. A prompt or argument list longer than 10,000 characters ends with a line saying how many more characters there are. Characters that don't display on their own (a carriage return, a terminal escape, a right-to-left override, a zero-width space) are shown as their code, like <code>&lt;U+202E&gt;</code>, so a command can't pass for something else. In the terminal, a multi-line command has numbered lines, a run of blank lines folds to one &quot;(N blank lines)&quot; row, and a command too tall for the screen repeats its first line next to the choices. The rest of what the terminal prints (replies, tool output, server messages, titles) can't drive it either: its control characters are shown the same way.</p>
 <p><strong>Reading the diff.</strong> A file edit shows a real diff before you approve it: the changed part with a few lines of context (long untouched stretches are folded away with a note saying how many), line numbers in the gutter, the changed words picked out inside a modified line, and syntax colouring.</p>
 <p><strong>Denying with a reason.</strong> A refusal can carry guidance, and the agent is told what it says, so &quot;no, and here's what to do instead&quot; lands in the same step.</p>
 <ul>
 <li><strong>Desktop app:</strong> type it in the box under the approval buttons. <code>Enter</code> denies with that reason.</li>
 <li><strong>Terminal:</strong> pick &quot;Deny with a reason…&quot;, or just type the reason at the approval prompt. Anything that isn't a shortcut key is read as a denial plus that explanation.</li>
 </ul>
-<p><strong>Terminal approval keys:</strong> <code>y</code> allow, <code>n</code> deny, <code>a</code> allow for the run, <code>!</code> always allow, <code>x</code> always deny.</p>
+<p><strong>Allowing with a note.</strong> An approval can carry guidance too (&quot;go ahead, but keep the old build&quot;): the call runs and the agent gets your note with its result.</p>
+<ul>
+<li><strong>Desktop app:</strong> click <strong>Allow with a note…</strong>, type it, then <strong>Allow once</strong> or <strong>Allow for this chat</strong> (<code>Enter</code> in the note box allows once).</li>
+<li><strong>Terminal:</strong> pick &quot;Allow with a note…&quot; (or type <code>c</code>), type the note, then choose once or for this chat.</li>
+</ul>
+<p>Headless runs and editors over ACP send no note.</p>
+<p><strong>Recently denied.</strong> Settings &gt; Permissions and the terminal's <code>/permissions</code> list the calls you denied this session, so one you denied by mistake, or keep being asked about, can become an allow rule: <strong>Allow this</strong> (or <code>/permissions allow &lt;n&gt;</code>) saves the rule &quot;Always allow&quot; would have saved for it. A deny rule that still matches wins over it, and the list says so. The list lives in memory and is gone when Houston quits.</p>
+<p><strong>Terminal approval keys:</strong> <code>y</code> allow once, <code>a</code> allow for this chat, <code>c</code> allow with a note, <code>!</code> always allow (saves a rule), <code>n</code> deny, <code>x</code> always deny (saves a rule).</p>
 <p>Stopping a run while an approval is waiting is recorded as an interruption, not a refusal, so the agent isn't told you rejected something you never answered.</p>
 <h2 id="switching-mode">Switching mode</h2>
 <ul>
+<li><strong>Desktop app:</strong> the <strong>Approval mode</strong> control under the message box picks one. <code>Shift+Tab</code> in the message box (or anywhere outside a text field) steps to the next, and <code>/plan</code>, <code>/ask</code>, <code>/auto</code>, <code>/full</code> or <code>/approval &lt;mode&gt;</code> set one directly.</li>
 <li><strong>Terminal:</strong> <code>Shift-Tab</code> steps through the modes, from most restrictive to least and back around to plan. <code>/approval &lt;mode&gt;</code> sets one directly.</li>
 <li><strong>Works mid-turn.</strong> It applies to the run in progress: if a turn stops for an approval you'd rather not keep answering, loosen the mode and the same turn carries on under it.</li>
 <li><strong>Where it's shown:</strong> next to the spinner while a turn runs, and on the status line above the composer the rest of the time.</li>
@@ -201,8 +219,9 @@
 <li>deny anything matching <code>*rm -rf*</code></li>
 <li>always ask before <code>write_file</code> under <code>src/secret/**</code></li>
 </ul>
-<p><strong>Order matters.</strong> Rules are checked before the mode, and the first match wins. Settings lists them numbered in the order they're checked; drag a rule or use its arrows to move it. <strong>By tool</strong> groups the list per tool instead.</p>
-<p><strong>Settings flags problems:</strong> a rule that can never apply because an earlier one already matches everything it would (a <code>*</code> pattern for the same tool, or the same pattern), an empty pattern (it matches nothing), and an allow of <code>*</code>.</p>
+<p><strong>A deny always wins.</strong> Rules are checked before the mode. A matching <code>deny</code> refuses the call wherever it sits in the list, so a later &quot;Always allow&quot; never overrides a deny you wrote. Otherwise the first matching <code>allow</code> or <code>ask</code> decides, so their order matters. Settings lists rules numbered in the order they're checked; drag a rule or use its arrows to move it. <strong>By tool</strong> groups the list per tool instead.</p>
+<p><strong>File edits share deny and ask rules.</strong> A <code>deny</code> or <code>ask</code> on any of <code>write_file</code>, <code>edit_file</code>, <code>multi_edit</code>, <code>apply_patch</code>, or <code>notebook_edit</code> applies to all five, so a deny on <code>write_file</code> under <code>src/secret/**</code> also stops an <code>edit_file</code> or a patch there. An <code>allow</code> covers only the tool it names.</p>
+<p><strong>Settings flags problems:</strong> a rule that can never apply because another one already matches everything it would (a <code>*</code> pattern for the same tool, or the same pattern) and wins (a deny anywhere, or an earlier allow or ask), an empty pattern (it matches nothing), and an allow of <code>*</code>.</p>
 <p><strong>History.</strong> Each rule notes when it was added (and whether from an approval prompt or by hand) and when it last decided a call, which helps you prune rules you no longer need.</p>
 <p><strong>Test a call</strong> takes a tool and a command, path, URL, or query, and shows what the rules decide and which rule decides it. It uses your unsaved edits and the administrator and project rules. It covers rules only, so a write outside the project or to a sensitive file can still ask.</p>
 <p><strong>Edit as text</strong> shows the rules as JSON, one per line, in the same shape as <code>permissionRules</code> in settings.json, for bulk edits or moving rules between machines. It checks the text as you type (a misspelt field is an error, not ignored), flags rules that could never apply, says what applying would add, remove, or reorder, and keeps each surviving rule's history.</p>
@@ -210,7 +229,7 @@
 <p>Matching normalizes the target first:</p>
 <ul>
 <li><strong>File rules</strong> are resolved and anchored to the workspace. <code>src/*</code> covers the same file written as an absolute path, and a climb like <code>src/../../etc/passwd</code> doesn't slip past it.</li>
-<li><strong>URL rules</strong> are case-insensitive on scheme and host.</li>
+<li><strong>URL rules</strong> read the server the way a fetch does: scheme and host are case-insensitive, and a user name (<code>https://u@host/</code>), the default port (<code>https://host:443/</code>), or a trailing dot on the host (<code>https://host./</code>) doesn't make it a different site.</li>
 <li><strong>Shell rules</strong> see through quoting, backslash escapes, and bash's <code>$'...'</code> escapes, so <code>deny *rm -rf*</code> still fires on <code>&quot;rm&quot; -rf</code>, <code>r\m -rf</code>, or <code>$'\x72m' -rf</code>.</li>
 <li><strong>Line continuations.</strong> A line ending in a backslash continues onto the next, as in bash, so a deny fires on <code>rm</code> split across two lines, and an allow must cover the joined command.</li>
 </ul>
@@ -243,6 +262,8 @@
 </table></div>
 <ul>
 <li>A shell command it can't shorten to a prefix is saved whole, and exact when it holds <code>*</code>, so approving <code>rm *</code> never allows <code>rm -rf ~</code>.</li>
+<li>A command that asks in every mode (it names a path outside the project, or throws away work) is saved whole and exact, so approving <code>git push --force origin x</code> allows that one push. A prefix rule such as <code>git push</code> or <code>git diff</code> never covers those: <code>git push --force</code> or <code>git diff --no-index /dev/null ~/.ssh/id_rsa</code> still asks.</li>
+<li>A command that runs whatever follows it is saved whole and exact too: a shell (<code>bash script.sh</code>), <code>eval</code>, <code>ssh</code>, <code>watch</code>, <code>docker run</code> or <code>exec</code>, and <code>kubectl exec</code>, <code>run</code>, or <code>debug</code>. Approving <code>ssh myhost uptime</code> never allows <code>ssh myhost 'anything'</code>.</li>
 <li>A <code>cd</code> into the project needs no rule (an allowed <code>npm install</code> also covers <code>cd src &amp;&amp; npm install</code>), so it's left out. Any other change of directory, such as <code>cd -</code>, <code>popd</code>, <code>cd $DIR</code>, or a <code>cd</code> out of the project, still asks, and is saved whole and exact.</li>
 <li>A shell rule like <code>rm *</code> saved by an earlier version is still a pattern. Tick <strong>Exact</strong> on it to narrow it.</li>
 <li><strong>Always deny</strong> saves a regular pattern, which can only be broader than the call it blocked.</li>
@@ -250,14 +271,14 @@
 <h2 id="project-guardrails">Project guardrails</h2>
 <p>A repo can ship a <code>.houston/settings.json</code> with its own <code>deny</code> / <code>ask</code> rules, checked before your global rules. They always apply and can only <em>tighten</em>, so cloning an untrusted repo can never auto-approve anything.</p>
 <h2 id="trusted-folders">Trusted folders</h2>
-<p>The same project file can also define <code>allow</code> rules, <code>hooks</code>, and <code>mcpServers</code>. Those <em>elevate</em> (they auto-approve matching actions or run processes as you), so Houston ignores them until you explicitly trust the folder.</p>
+<p>The same project file can also define <code>allow</code> rules, <code>hooks</code>, and <code>mcpServers</code>, and the project can ship plugin files in <code>.houston/plugins/</code>. Those <em>elevate</em> (they auto-approve matching actions or run code as you), so Houston ignores them until you explicitly trust the folder. A project command in <code>.houston/commands</code> that pre-approves tools (<code>allowed-tools</code>) or runs shell commands in its template (<code>!`command`</code>) elevates the same way, and counts toward the same decision.</p>
 <ul>
 <li><strong>How you're asked:</strong> the desktop app shows a banner above the composer, and the interactive terminal asks at session start (Trust / Not now / Never).</li>
-<li><strong>Re-asked on change.</strong> Your decision is bound to a fingerprint of that elevating config. If it changes (say a pull adds a hook), the folder drops back to untrusted and Houston asks again.</li>
+<li><strong>Re-asked on change.</strong> Your decision is bound to a fingerprint of that elevating config, including each command's <code>allowed-tools</code> and template shell commands, and the name and contents of every plugin file. If it changes (say a pull adds a hook, widens a command's <code>allowed-tools</code>, changes a template's <code>!`command`</code>, or adds or edits a plugin file), the folder drops back to untrusted and Houston asks again. The prompt names each plugin file it covers. Both the app and the terminal check again after every turn, so config a turn adds is asked about right away; the terminal asks once per configuration in a session.</li>
 <li><strong>Headless runs</strong> never prompt; they note when an untrusted folder's extra config is being ignored.</li>
-<li><strong>Once trusted:</strong> project <code>allow</code> rules sit <em>below</em> your own rules (they fill gaps, never override you), project hooks run after yours, and project MCP servers appear namespaced as <code>mcp__proj-&lt;id&gt;__&lt;tool&gt;</code>.</li>
+<li><strong>Once trusted:</strong> project <code>allow</code> rules sit <em>below</em> your own rules (they fill gaps, never override you), project hooks run after yours, project MCP servers appear namespaced as <code>mcp__proj-&lt;id&gt;__&lt;tool&gt;</code> (a local one starts in the project folder, or in its <code>cwd</code> resolved against that folder), and project plugins run if you have also turned on <code>projectPlugins</code> (see <a href="/docs/plugins">&quot;Plugins&quot;</a>).</li>
 </ul>
-<p><strong>Reviewing decisions.</strong> Settings &gt; <em>Permissions</em> &gt; <em>Trusted folders</em> lists every folder you answered for (trusted or never), with a Forget button. In the terminal, <code>/trust</code> shows the current folder's state, and <code>/trust forget</code> clears the decision and asks again on the spot. Forgetting is how you reverse a &quot;Never&quot; or retire a stale &quot;Trust&quot;.</p>
+<p><strong>Reviewing decisions.</strong> Settings &gt; <em>Permissions</em> &gt; <em>Trusted folders</em> lists every folder you answered for (trusted or never), with a Forget button. In the terminal, <code>/trust</code> shows the current folder's state, and <code>/trust forget</code> clears the decision and asks again on the spot. <code>/trust list</code> numbers every folder you decided on, and <code>/trust forget &lt;n&gt;</code> clears one of them (it asks again the next time it's open). Forgetting is how you reverse a &quot;Never&quot; or retire a stale &quot;Trust&quot;.</p>
 <h2 id="managed-policy">Managed policy</h2>
 <p>On a managed device, an administrator can ship a machine-wide <code>managed-settings.json</code> with <code>deny</code> / <code>ask</code> rules that outrank both project guardrails and every user's own rules. It too can only tighten, and it lives in a root-owned location the user can't edit.</p>
 <h2 id="how-the-tiers-stack">How the tiers stack</h2>
@@ -275,7 +296,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -283,6 +304,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -317,13 +339,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -336,6 +361,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Rewinding to an earlier message | Houston docs</title>
   <meta name="description" content="Rewind takes a chat back to just before one of your earlier messages." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/rewinding-to-an-earlier-message" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Rewind takes a chat back to just before one of your earlier messages.",
   "url": "https://houstoncode.ai/docs/rewinding-to-an-earlier-message",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -106,15 +106,21 @@
 </table></div>
 <h2 id="in-the-desktop-app">In the desktop app</h2>
 <ul>
-<li>Hover one of your messages and click the rewind button for these choices.</li>
+<li>Hover one of your messages and click the rewind button for these choices, or right-click the message.</li>
 <li>Or press <code>Esc</code> twice in an empty composer (or type <code>/rewind</code>) to pick the message from a list.</li>
 <li>A confirmation shows how many messages and files are affected before anything changes.</li>
 <li>After a conversation rewind, the message you rewound to is back in the composer to send again or change.</li>
 <li><strong>Edit and resend</strong> (same menu) puts a message in the composer for editing. Sending it rewinds to that message first (conversation and code by default, or conversation only), then sends the new text, so the agent re-runs from there.</li>
+<li><strong>Retry</strong> on the last reply (its hover button, or right-click it) sends your last message again for a new reply, even after a turn that succeeded. The old reply is rewound out of the conversation first (conversation only: files the turn changed stay as they are), so the new reply replaces it.</li>
 </ul>
 <h2 id="in-the-terminal">In the terminal</h2>
-<p><code>/rewind</code> lists your messages by number, asks which one and what to rewind, shows the same summary, and asks you to confirm.</p>
-<p><code>/rewind 3 code</code> skips the questions for message 3. The modes are <code>both</code>, <code>conversation</code>, and <code>code</code>.</p>
+<p><code>/rewind</code> (or <code>Esc</code> twice on an empty composer) lists your messages by number, asks which one and what to rewind, shows the same summary, and asks you to confirm.</p>
+<p><code>/rewind 3 code</code> skips the questions for message 3. The modes are <code>both</code>, <code>conversation</code>, and <code>code</code>. After a conversation rewind, the message you rewound to is back in the prompt to edit or send again.</p>
+<p>The terminal's list also offers three more things to do from the message you picked:</p>
+<ul>
+<li><strong>Summarize from here</strong> replaces that message and everything after it with a summary, and <strong>Summarize up to here</strong> replaces everything before it. It is the <code>/compact</code> summarizer, and it asks what the summary should keep in detail (Enter for nothing in particular). Files stay as they are, and <code>/rewind undo</code> brings the original messages back. <code>/rewind 3 summarize</code> and <code>/rewind 3 before</code> skip the list.</li>
+<li><strong>Fork from here</strong> (<code>/rewind 3 fork</code>) is <code>/fork 3</code> (above): a new chat holding the conversation before that message, with the message back in the prompt to edit or send, as the desktop's <strong>Fork from here</strong> does. The chat you were in stays as it is.</li>
+</ul>
 <h2 id="things-to-know">Things to know</h2>
 <ul>
 <li><strong>Your edits are safe.</strong> A file is put back only while it still holds what the agent wrote. A file you (or anything else) changed since is left as it is and listed.</li>
@@ -129,7 +135,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -137,6 +143,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -171,13 +178,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -190,6 +200,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

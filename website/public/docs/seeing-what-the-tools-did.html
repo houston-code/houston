@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Seeing what the tools did | Houston docs</title>
-  <meta name="description" content="While a turn runs, each tool result collapses to one line: the transcript is a conversation, not a log." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="description" content="In the desktop app, each tool call is a row in the chat: open it to see the call's full arguments and output." />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/seeing-what-the-tools-did" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Houston" />
   <meta property="og:title" content="Seeing what the tools did | Houston docs" />
-  <meta property="og:description" content="While a turn runs, each tool result collapses to one line: the transcript is a conversation, not a log." />
+  <meta property="og:description" content="In the desktop app, each tool call is a row in the chat: open it to see the call's full arguments and output." />
   <meta property="og:url" content="https://houstoncode.ai/docs/seeing-what-the-tools-did" />
   <meta property="og:image" content="https://houstoncode.ai/assets/og.png" />
   <meta property="og:image:width" content="1200" />
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Seeing what the tools did | Houston docs" />
-  <meta name="twitter:description" content="While a turn runs, each tool result collapses to one line: the transcript is a conversation, not a log." />
+  <meta name="twitter:description" content="In the desktop app, each tool call is a row in the chat: open it to see the call's full arguments and output." />
   <meta name="twitter:image" content="https://houstoncode.ai/assets/og.png" />
 
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
@@ -33,10 +33,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Seeing what the tools did",
-  "description": "While a turn runs, each tool result collapses to one line: the transcript is a conversation, not a log.",
+  "description": "In the desktop app, each tool call is a row in the chat: open it to see the call's full arguments and output.",
   "url": "https://houstoncode.ai/docs/seeing-what-the-tools-did",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -87,19 +87,41 @@
         <a class="docs-crumb" href="/docs/">Houston docs</a>
         <h1>Seeing what the tools did</h1>
         <div class="prose">
-<p>While a turn runs, each tool result collapses to one line: the transcript is a conversation, not a log. To see more:</p>
+<p>In the desktop app, each tool call is a row in the chat: open it to see the call's full arguments and output.</p>
+<p>In the terminal, while a turn runs, each tool call and its result print as one line: what it did, what it worked on, and how it went (<code>· Run  npm test · exit 0 · 12s</code>). Calls of one kind in a row share the line (<code>· Search  TODO · 4 matches, FIXME · 1 match</code>). File reads fold the way the desktop folds them: a burst of reads is one <code>· Read 3 files  a.ts, b.ts, c.ts</code> line, and a lone read shows its row and the start of what it read. Directory listings get no line. The line prints once the result is in (the activity line names the tool meanwhile); when something has to show first (a command's progress, an approval, a subagent), the call's row prints first and its result goes under it. A successful edit that ran without a prompt prints its file and line counts. In screen-reader mode, and under <code>/verbose</code>, each call is still announced as it starts. To see more, or less:</p>
 <ul>
 <li><strong>Failures show themselves.</strong> A failed tool prints its first lines without you asking, so you can see why.</li>
-<li><strong><code>/verbose</code></strong> shows each tool's full output as it runs. <code>/verbose off</code> stops it, and plain <code>/verbose</code> toggles.</li>
+<li><strong><code>/verbose</code></strong> shows every call (each read on its own, and directory listings) with each tool's full output as it runs: a shell command's output prints line by line while it runs (each line once), and its result then shows only its summary line. <code>/verbose off</code> stops it, and plain <code>/verbose</code> toggles. The choice is remembered for later sessions.</li>
+<li><strong><code>/focus</code></strong> shows only your messages, one line per tool call (an edit with its <code>+</code>/<code>−</code> counts, a failure marked <code>✗</code> with its exit code), and each turn's final reply. The model's reasoning, what it says between tool calls, progress lines and subagents' working are left out; errors, approvals and questions still show. <code>/focus off</code> turns it off, plain <code>/focus</code> toggles, and the choice is remembered. With both on, <code>/focus</code> wins: its one line per call, with directory listings still left out. Nothing is lost: <code>Ctrl-O</code> has everything.</li>
 <li><strong><code>/output</code></strong> reprints the last tool result in full, after the fact. <code>/output 3</code> goes three results back. Nothing extra is stored for this: the whole output was always kept in the conversation.</li>
+<li><strong><code>Ctrl-O</code></strong> (or <code>/transcript</code>) opens the transcript viewer: the whole session full screen, on the terminal's alternate screen so your scrollback is left as it was. It shows your messages, the replies, the model's reasoning, every tool call with its full arguments and full output, each subagent a call ran with its task and every step, the receipt of what each turn ran, how runs that ended short ended, compaction summaries, and when each message was written. A reopened chat shows its whole history here. It opens at the latest message. Keys: <code>j</code>/<code>k</code> or the arrows scroll a line, <code>Space</code>/<code>b</code> or <code>PgDn</code>/<code>PgUp</code> a page, <code>g</code>/<code>G</code> jump to the start or end, <code>/</code> searches (then <code>n</code>/<code>N</code> for the next or previous hit), <code>{</code>/<code>}</code> jump to your previous or next message, <code>v</code> opens the transcript in <code>$VISUAL</code>/<code>$EDITOR</code> (as an owner-only temporary file, removed when the editor closes), and <code>q</code>, <code>Esc</code> or <code>Ctrl-C</code> close it, putting your draft back exactly as it was. It follows the terminal when you resize it. While a turn runs, <code>Ctrl-O</code> says it will open once the turn ends rather than opening.</li>
+<li><strong><code>/todos</code></strong> reprints the agent's current todo list (the latest one it wrote) and how many items are done, since the list printed when it changed has scrolled away.</li>
+<li><strong><code>/copy</code></strong> copies the last reply to the clipboard, as the model wrote it (Markdown and all). <code>/copy 2</code> copies the reply before it. When the reply has fenced code blocks, a list offers the whole reply or one block (each shown by its first line). It says how many characters and lines it copied. The copy goes out as an OSC 52 request, which works over SSH where the terminal allows clipboard access; on a local session Houston also hands it to the system clipboard (<code>pbcopy</code> on macOS, <code>wl-copy</code> or <code>xclip</code> on Linux, <code>clip.exe</code> on Windows) when one is installed. In the desktop app, use the copy button on a reply or a code block instead.</li>
 </ul>
-<p>Very long output is capped, with a note saying how much was left out.</p>
+<p>Very long output is capped, with a note saying how much was left out. When a shell command's output is cut in the middle, Houston saves the whole output, with credentials masked, to a file in its data folder (<code>shell-output/</code>) and the result names the file and its line count, so the agent can read the part it needs instead of running the command again. Each run keeps at most 64 MB of these files, and they are deleted after a day.</p>
+<p>In the desktop app, a shell command shows its output in its row while it runs: the latest lines, scrolling to follow the newest unless you scroll up to read. It's a window onto the last 200 lines or so, with credentials masked as in the result, and it gives way to the full result when the command finishes.</p>
+<p>In the desktop app:</p>
+<ul>
+<li><strong>Expand tools / Collapse tools</strong>, the round button at the bottom right of a chat that has tool rows, opens or closes every tool row at once.</li>
+<li><strong>Show tool output expanded</strong> (Settings, Appearance) opens each tool row with its output or diff in view. Off by default.</li>
+<li><strong>Always show reasoning</strong> (same place) keeps the model's reasoning open above each reply instead of folding it away once the reply starts. Off by default.</li>
+<li><strong>Read replies to screen readers</strong> (same place) has a screen reader read each finished reply's text, and name a tool that failed, instead of only saying the response is ready. Off by default. Each message is its own region with a heading (&quot;You&quot;, or &quot;Houston&quot; and the time), so a screen reader can move message to message.</li>
+</ul>
+<p>In the desktop app, file paths in the transcript open the file in the Files panel's preview: the file a tool row names (a read opens at the line it started from), a diff's file header, a file the receipt lists as changed, and a relative link in a reply (<code>[setup](docs/setup.md)</code>, <code>src/app.ts#L42</code>, or <code>src/app.ts:42</code> opens at that line). The preview's <strong>Open</strong> button hands the file to its default app. Only files inside the project folder open this way; web links still open in your browser. A file that can run a program (an app, a script such as <code>.command</code>, <code>.sh</code>, <code>.bat</code> or <code>.exe</code>, a <code>.desktop</code> launcher, or a file marked executable) is shown in its folder instead of opened, and a link to a different kind of file (<code>notes.md</code> pointing at <code>run.command</code>) or to a folder isn't opened at all. This applies to every <strong>Open</strong> in the app.</p>
+<h2 id="reasoning-in-the-terminal">Reasoning in the terminal</h2>
+<p>While the model thinks, the terminal shows its reasoning one of three ways:</p>
+<ul>
+<li><strong>summary</strong> (the default): nothing streams; when the thought ends, one dim line says how long it took and how it began, like <code>· thought for 12s: Reading the config</code>.</li>
+<li><strong>show</strong>: the reasoning streams in full, dimmed, as it arrives.</li>
+<li><strong>hide</strong>: nothing is printed; the spinner still says Thinking.</li>
+</ul>
+<p><code>/thoughts show</code>, <code>/thoughts summary</code> or <code>/thoughts hide</code> picks one, and plain <code>/thoughts</code> or <code>Alt-T</code> steps to the next (<code>Alt-T</code> works while a turn runs too). The choice is remembered for later sessions. Whatever you pick, <code>Ctrl-O</code> shows every thought in full.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/side-chat"><span>Previous</span>Side chat (/btw)</a><a class="docs-next" href="/docs/what-actually-ran"><span>Next</span>What actually ran (the receipt)</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -107,6 +129,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -141,13 +164,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -160,6 +186,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

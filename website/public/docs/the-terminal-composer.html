@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The terminal composer | Houston docs</title>
   <meta name="description" content="The interactive terminal's composer is a full line editor, so a message can be as long as it needs to be." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/the-terminal-composer" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "The interactive terminal's composer is a full line editor, so a message can be as long as it needs to be.",
   "url": "https://houstoncode.ai/docs/the-terminal-composer",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -89,65 +89,147 @@
         <nav class="docs-toc" aria-labelledby="toc-the-terminal-composer">
           <h2 id="toc-the-terminal-composer">On this page</h2>
           <ul>
+            <li><a href="#custom-status-line">Custom status line</a></li>
             <li><a href="#keys">Keys</a></li>
+            <li><a href="#keybindings">Keybindings</a></li>
             <li><a href="#vim-keys">Vim keys</a></li>
+            <li><a href="#screen-reader-mode">Screen-reader mode</a></li>
+            <li><a href="#reduced-motion">Reduced motion</a></li>
           </ul>
         </nav>
         <div class="prose">
 <p>The interactive terminal's composer is a full line editor, so a message can be as long as it needs to be.</p>
 <ul>
 <li><strong>Send:</strong> <code>Enter</code> sends.</li>
-<li><strong>New line:</strong> <code>Ctrl-J</code> or <code>Alt-Enter</code> adds a line break (or just paste one).</li>
-<li><strong>Pasting:</strong> paste anything, including many lines. The whole block lands in the composer as one editable message and is never sent line by line. A large paste collapses to a short placeholder like <code>[#1 pasted 120 lines]</code> so it doesn't bury the screen; the real text is what gets sent. This works even in terminals without bracketed-paste support.</li>
+<li><strong>New line:</strong> <code>Shift-Enter</code>, <code>Ctrl-J</code> or <code>Alt-Enter</code> adds a line break (or just paste one). <code>Shift-Enter</code> works in terminals that report it as a separate key; in the rest it sends, so use <code>Ctrl-J</code> there.</li>
+<li><strong>Pasting:</strong> paste anything, including many lines. The whole block lands in the composer as one editable message and is never sent line by line. A paste of more than 5 lines or 800 characters collapses to a short placeholder like <code>[#1 pasted 120 lines]</code> so it doesn't bury the screen; the real text is what gets sent. This works even in terminals without bracketed-paste support.</li>
 <li><strong>History:</strong> messages are remembered per project folder and survive restarts, multi-line ones included.</li>
+<li><strong>Drafts:</strong> what you have typed but not sent is saved for each chat (in Houston's user data folder, readable only by you). Quitting, clearing it with <code>Ctrl-C</code>, or switching chats with <code>/resume</code> doesn't lose it: the next time the chat opens (<code>/resume</code>, <code>--resume</code>, <code>--continue</code>), the prompt starts with it and a note says so. A new chat's draft is kept for the folder until its first message. Sending the message forgets it.</li>
 <li><strong>Shell commands:</strong> a line starting with <code>!</code> runs in your own shell. See <a href="/docs/running-your-own-commands">&quot;Running your own commands&quot;</a>.</li>
+<li><strong>Mentions:</strong> <code>@path</code> names a file for the agent to read. Three richer forms are filled in when you send the message (they stay text if they name nothing real):
+<ul>
+<li><code>@path#20-45</code> (or <code>#20</code>) adds just those lines, fenced under a header naming the range. The file must be inside the project (symlinks included, as for <code>read_file</code>); a binary file stops the send, and a credential file such as <code>.env</code> asks first.</li>
+<li><code>@server:uri</code> names a resource of one of the chat's MCP servers. The agent is told to read it with <code>mcp_read_resource</code>, so your permission rules and the approval mode apply to the read as to any other.</li>
+<li><code>@agent-&lt;name&gt;</code> hands the message to that <code>.houston/agents</code> subagent, the same as <code>/agent &lt;name&gt; &lt;message&gt;</code>. One agent per message. Typing <code>@</code> lists matching agents, resources (<code>@github:</code>) and files; after a file, <code>#</code> lists it ready for a range. The transcript shows the message as you typed it. The desktop app's message box keeps <code>@path</code> as a plain reference.</li>
+</ul></li>
+<li><strong>Finding all this:</strong> the startup banner shows two tips about keys and prefixes like these, a different pair each time, and <code>/help</code> ends with a <strong>Keys</strong> section.</li>
+<li><strong>Status line:</strong> above the composer it shows the model, its reasoning level (as <code>/reasoning</code> sets it; left out for a model that can't reason), approval mode, folder, git branch, session cost and how full the context window is. While a turn runs, the model, branch and context stay on the spinner line. Your own command can replace it: see &quot;Custom status line&quot;.</li>
+<li><strong>Turn time:</strong> after each turn a dim line says how long it took (<code>done in 1m 6s</code>). Turn on <code>/config turn-clock</code> (or set <code>&quot;tuiTurnClock&quot;: true</code> in settings.json) to add the time it finished (<code>done in 1m 6s at 3:42 PM</code>).</li>
+</ul>
+<h2 id="custom-status-line">Custom status line</h2>
+<p>Set <code>statusLine</code> in settings.json and the first lines your command prints (up to 3) replace the built-in status line above the composer:</p>
+<pre><code class="language-json">{ &quot;statusLine&quot;: { &quot;command&quot;: &quot;~/bin/houston-status&quot;, &quot;refreshSeconds&quot;: 10 } }</code></pre>
+<ul>
+<li><strong>How it runs:</strong> in your shell, like a <code>!</code> command, in the session's folder. It reads one JSON object on stdin describing the session: <code>version</code>, <code>sessionId</code>, <code>title</code>, <code>provider</code>, <code>model</code>, <code>effort</code>, <code>approvalMode</code>, <code>cwd</code>, <code>branch</code>, <code>worktree</code>, <code>contextPercent</code>, <code>contextTokens</code>, <code>cost</code> (<code>usd</code>, <code>inputTokens</code>, <code>outputTokens</code>, <code>unknown</code>), and <code>vimMode</code>. <code>/statusline</code> lists them with this session's values.</li>
+<li><strong>When:</strong> after each turn, when you change the approval mode or model, and every <code>refreshSeconds</code> while the prompt is open (leave it out to refresh only on changes).</li>
+<li><strong>Limits:</strong> it has 1 second and 8 KB of output. Colors (SGR codes) are kept; any other escape sequence or control character is removed. A run that fails, times out or prints nothing keeps the last good output; until it has printed once, the built-in line shows. <code>/statusline</code> says why the last run didn't update it.</li>
+<li><strong>In a project:</strong> <code>.houston/settings.json</code> can set <code>statusLine</code> too. It runs only once you trust the folder (it is one of the things the trust prompt lists), and yours wins when both are set. It belongs to its folder: after <code>/cd</code> the new folder's own status line applies (once that folder is trusted), and <code>/trust forget</code> stops it.</li>
+<li>Off by default: without the setting the built-in line is unchanged.</li>
 </ul>
 <h2 id="keys">Keys</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Key</th><th>Does</th></tr></thead>
 <tbody>
 <tr><td><code>Enter</code></td><td>send the message</td></tr>
-<tr><td><code>Ctrl-J</code>, <code>Alt-Enter</code></td><td>insert a line break</td></tr>
+<tr><td><code>Shift-Enter</code>, <code>Ctrl-J</code>, <code>Alt-Enter</code></td><td>insert a line break (<code>Shift-Enter</code> where the terminal reports it)</td></tr>
 <tr><td><code>Up</code> / <code>Down</code></td><td>move between lines, then step through past messages</td></tr>
-<tr><td><code>Ctrl-R</code></td><td>search past messages (type to filter, <code>Ctrl-R</code> again for older, <code>Enter</code> to accept, <code>Esc</code> to cancel)</td></tr>
-<tr><td><code>Tab</code></td><td>complete a slash command or an <code>@</code>-file mention (fuzzy: <code>@tuied</code> finds <code>src/tui-editor.ts</code>)</td></tr>
+<tr><td><code>Ctrl-R</code></td><td>search past messages: case doesn't matter and every word you type must appear, in any order (the same search as the desktop app). <code>Ctrl-R</code> or <code>Up</code> steps to an older match, <code>Ctrl-S</code> or <code>Down</code> to a newer one, and the prompt shows which match of how many; <code>Enter</code> accepts, <code>Esc</code> cancels</td></tr>
+<tr><td><code>Tab</code></td><td>complete a slash command or an <code>@</code> mention (fuzzy: <code>@tuied</code> finds <code>src/tui-editor.ts</code>; also <code>@agent-</code>, <code>@server:</code> and <code>@path#</code>). Typing <code>@</code> already lists the matches under the message, as <code>/</code> lists commands. The menu follows the text before the cursor</td></tr>
+<tr><td><code>Up</code> / <code>Down</code> <em>(menu open)</em></td><td>move through the <code>/</code> or <code>@</code> menu; <code>Enter</code> or <code>Tab</code> puts the highlighted one in, <code>Esc</code> closes the menu until you type again</td></tr>
+<tr><td><code>Alt-P</code>, <code>Ctrl-X Ctrl-P</code></td><td>expand collapsed pastes (<code>[#1 pasted 120 lines]</code>) back to their text in the draft, to read or edit them; undo folds them again</td></tr>
 <tr><td><code>Ctrl-A</code> / <code>Ctrl-E</code></td><td>start / end of line</td></tr>
 <tr><td><code>Alt-B</code> / <code>Alt-F</code></td><td>move a word</td></tr>
 <tr><td><code>Ctrl-W</code></td><td>delete the word before the cursor</td></tr>
 <tr><td><code>Ctrl-K</code> / <code>Ctrl-U</code></td><td>delete to end / start of line</td></tr>
 <tr><td><code>Ctrl-Y</code></td><td>paste back what was just deleted</td></tr>
-<tr><td><code>Ctrl-X Ctrl-E</code></td><td>open the draft in <code>$VISUAL</code>/<code>$EDITOR</code> and come back with it</td></tr>
+<tr><td><code>Ctrl-X Ctrl-E</code>, <code>Ctrl-G</code></td><td>open the draft in <code>$VISUAL</code>/<code>$EDITOR</code> and come back with it. The variable is run through your shell, as git does, so <code>code --wait</code> or a quoted path with spaces works; an editor that can't be started says so</td></tr>
+<tr><td><code>Ctrl-_</code> / <code>Ctrl-^</code></td><td>undo / redo the last edit (on most keyboards <code>Ctrl-/</code> and <code>Ctrl-6</code>). A run of typing is one step; a paste, a delete-word or a paste-back is a step of its own</td></tr>
+<tr><td><code>Ctrl-S</code></td><td>stash the draft (text, cursor and collapsed pastes) and clear the composer; <code>Ctrl-S</code> on an empty composer brings it back. The stash survives sending other messages; stashing again keeps the older one in history</td></tr>
 <tr><td><code>Ctrl-L</code></td><td>repaint the screen</td></tr>
-<tr><td><code>/image</code></td><td>attach the image on your clipboard (also <code>/paste</code>)</td></tr>
-<tr><td><code>Ctrl-C</code></td><td>discard the draft (twice in a row to leave)</td></tr>
+<tr><td><code>Ctrl-O</code></td><td>open the transcript viewer: the whole session full screen (also <code>/transcript</code>)</td></tr>
+<tr><td><code>Alt-T</code></td><td>cycle how the model's reasoning shows (show, summary, hide), also while a turn runs</td></tr>
+<tr><td><code>Ctrl-V</code>, <code>Alt-V</code></td><td>attach the image on your clipboard (<code>Alt-V</code> where the terminal keeps <code>Ctrl-V</code> for itself, as on Windows). With no image there, it says so and leaves the draft alone</td></tr>
+<tr><td><code>/image</code></td><td>attach the image on your clipboard (also <code>/paste</code>), or <code>/image &lt;path&gt;</code> for a file; <code>/image clear</code> drops the staged images. Up to 8 can be staged; the prompt shows how many (<code>[2 images]</code>). On a model that can't see images, nothing is attached and a note says to switch models; images staged before such a switch are dropped, with a note, when the message is sent</td></tr>
+<tr><td>drop or paste image files</td><td>a paste that is only paths to existing <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.gif</code> or <code>.webp</code> files (quoted, with escaped spaces, or as <code>file://</code> URLs; relative to the session folder) attaches them instead of inserting the text. Dragging a file onto the terminal pastes its path, so this is how drag and drop works</td></tr>
+<tr><td><code>Esc Esc</code></td><td>press twice quickly: clear the draft (<code>Up</code> brings it back); on an empty composer, open the <code>/rewind</code> list</td></tr>
+<tr><td><code>Ctrl-C</code></td><td>discard the draft (<code>Up</code> brings it back; twice in a row to leave)</td></tr>
 <tr><td><code>Esc</code></td><td><em>while the agent works:</em> clear what you typed, or stop the run if nothing is typed</td></tr>
+<tr><td><code>Enter</code> / <code>Tab</code></td><td><em>while the agent works:</em> steer the running turn / queue the message for after it (see <a href="/docs/typing-while-it-works">&quot;Typing while it works&quot;</a>)</td></tr>
+<tr><td><code>Up</code></td><td><em>while the agent works, on an empty line:</em> take the newest waiting message back to edit</td></tr>
+<tr><td><code>Ctrl-Z</code></td><td>suspend Houston to your shell (macOS and Linux); <code>fg</code> brings it back with the draft as it was. Works while a turn runs too: the run is not cancelled, it carries on after <code>fg</code>. At a question Houston asks (an approval's reason, a <code>[y/N]</code>), <code>fg</code> brings the question back with what you had typed</td></tr>
+<tr><td><code>Ctrl-B</code></td><td>while the agent waits on a shell command: move it to the background. The command keeps running as a background shell (<code>/tasks</code> lists it), and the agent gets its shell id at once and carries on, reading its output later. Says so when no command is running. At the prompt, <code>Ctrl-B</code> moves the cursor left as before</td></tr>
 <tr><td><code>Ctrl-D</code></td><td>leave (on an empty composer)</td></tr>
 <tr><td><code>Shift-Tab</code></td><td>switch approval mode (plan → ask → auto-edit → full auto → plan)</td></tr>
+<tr><td><code>?</code></td><td>on an empty composer: the keys above and your own keybindings, under the prompt until the next key (in screen-reader mode, printed as plain lines)</td></tr>
 </tbody>
 </table></div>
+<p>When you send a message, characters that draw nothing are removed first: zero-width spaces and joiners, bidirectional override and isolate controls, and Unicode tag characters, which can hide text you never saw in something you pasted. A dim note says how many were removed. Joiners that belong (inside an emoji like a family, or between letters in scripts that need them) stay. The desktop app does the same.</p>
+<h2 id="keybindings">Keybindings</h2>
+<p><code>/keybindings</code> opens <code>~/.houston/keybindings.json</code> in <code>$VISUAL</code>/<code>$EDITOR</code>, creating it the first time with every option commented out. Houston reads it at startup and again whenever it is saved. Without the file the keys are exactly the defaults.</p>
+<pre><code class="language-json">{
+  &quot;composer&quot;: {
+    &quot;ctrl-t&quot;: &quot;transcript&quot;,
+    &quot;ctrl-x ctrl-k&quot;: &quot;kill-line&quot;,
+    &quot;ctrl-g&quot;: null,
+    &quot;alt-r&quot;: &quot;command:review&quot;
+  },
+  &quot;picker&quot;: { &quot;ctrl-j&quot;: &quot;down&quot;, &quot;ctrl-k&quot;: &quot;up&quot; },
+  &quot;transcript&quot;: { &quot;d&quot;: &quot;page-down&quot;, &quot;u&quot;: &quot;page-up&quot; }
+}</code></pre>
+<ul>
+<li><strong>Contexts:</strong> <code>composer</code> (the prompt), <code>picker</code> (arrow-key lists such as <code>/resume</code> and approvals) and <code>transcript</code> (the <code>Ctrl-O</code> viewer).</li>
+<li><strong>Keys:</strong> <code>ctrl-k</code>, <code>alt-b</code>, <code>shift-tab</code>, <code>shift-enter</code>, <code>enter</code>, <code>escape</code>, <code>tab</code>, <code>backspace</code>, <code>up</code>, <code>ctrl-left</code>, <code>pageup</code>, <code>home</code>, <code>f1</code> to <code>f12</code>, and so on (<code>C-x</code> and <code>M-x</code> work too). Plain characters can be bound only in the transcript viewer; in the composer and pickers they type. Keys a terminal can't tell apart (<code>ctrl-shift-k</code>) are refused.</li>
+<li><strong>Chords:</strong> keys separated by spaces, pressed one after another within a second. The built-in <code>ctrl-x ctrl-e</code> and <code>ctrl-x ctrl-p</code> are chords; bind both to <code>null</code> to free <code>Ctrl-X</code>.</li>
+<li><strong>Actions:</strong> <code>null</code> takes a key away. <code>command:&lt;name&gt;</code> sends that slash command from the composer (a draft you were writing is stashed; <code>Ctrl-S</code> brings it back). The other actions are named in the file's template: in the composer <code>submit</code>, <code>newline</code>, <code>kill-line</code>, <code>history-search</code>, <code>external-edit</code>, <code>undo</code>, <code>stash</code>, <code>transcript</code>, <code>cycle-mode</code>, <code>shortcuts</code> and the rest; in pickers <code>up</code>, <code>down</code>, <code>select</code>, <code>toggle</code>, <code>cancel</code>; in the viewer <code>scroll-up</code>, <code>scroll-down</code>, <code>page-up</code>, <code>page-down</code>, <code>top</code>, <code>bottom</code>, <code>search</code>, <code>next-match</code>, <code>prev-match</code>, <code>prev-message</code>, <code>next-message</code>, <code>editor</code>, <code>close</code>.</li>
+<li><strong>Mistakes</strong> are listed once when Houston starts (and again if a later save has different ones), then skipped: the rest of the file still applies. <code>//</code> comments and trailing commas are fine.</li>
+<li>A paste never triggers a binding, whatever it contains.</li>
+</ul>
 <h2 id="vim-keys">Vim keys</h2>
 <p><code>/vim</code> turns on modal editing in the composer and remembers it; <code>/vim off</code> goes back.</p>
 <ul>
 <li>Each prompt starts in insert mode, so typing a message never needs a mode change.</li>
-<li><code>Esc</code> goes to normal mode.</li>
+<li><code>Esc</code> goes to normal mode. <code>Esc Esc</code> never clears the draft here; pressed twice while already in normal mode on an empty composer, it opens the <code>/rewind</code> list.</li>
+<li><code>Ctrl-_</code> undoes in both modes (in normal mode it is <code>u</code>).</li>
 <li>The marker in front of the prompt shows the mode: <code>I</code> or <code>N</code>. Terminals that support it also show a bar cursor for insert and a block for normal.</li>
 </ul>
 <p><strong>Supported in normal mode:</strong></p>
 <ul>
-<li><strong>Motions:</strong> <code>h j k l w W b B e E 0 ^ $ gg G</code>, with counts (<code>3w</code>, <code>d2j</code>)</li>
+<li><strong>Motions:</strong> <code>h j k l w W b B e E 0 ^ $ gg G</code>, with counts (<code>3w</code>, <code>d2j</code>); <code>f F t T</code> to a character on the line, <code>;</code> and <code>,</code> to repeat the last one forward and back; <code>%</code> to the matching bracket</li>
 <li><strong>Insert:</strong> <code>i a I A o O s</code></li>
 <li><strong>Edits:</strong> <code>x X D C r</code></li>
-<li><strong>Operators:</strong> <code>d c y</code> over any motion, plus <code>dd cc yy</code></li>
+<li><strong>Operators:</strong> <code>d c y &gt; &lt;</code> over any motion or text object, plus <code>dd cc yy &gt;&gt; &lt;&lt;</code>. <code>&gt;</code> indents by two spaces, <code>&lt;</code> takes up to two away</li>
+<li><strong>Text objects:</strong> <code>iw aw iW aW</code>, <code>i&quot; a&quot; i' a'</code>, <code>i( a( i[ a[ i{ a{</code> (the closing bracket works too, as in <code>di)</code>). <code>ciw</code> changes the word under the cursor, <code>da&quot;</code> a quoted string with its quotes</li>
+<li><strong>Repeat:</strong> <code>.</code> repeats the last change, with what you typed if it went into insert mode (<code>ce</code> then a word, then <code>.</code> elsewhere). A count replaces the old one (<code>3.</code>)</li>
 <li><strong>Paste and undo:</strong> <code>p</code>/<code>P</code>, <code>u</code></li>
 </ul>
-<p><strong>Not supported:</strong> visual mode, text objects (<code>ciw</code>), registers beyond the unnamed one, marks, macros, and <code>.</code> repeat.</p>
+<p><strong>Visual modes:</strong> <code>v</code> selects characters, <code>V</code> whole lines. Motions, arrows and text objects (<code>viw</code>, <code>vi(</code>) stretch the selection, shown in reverse video, and <code>o</code> jumps to its other end. Then <code>d</code> or <code>x</code> deletes it, <code>y</code> copies it, <code>c</code> or <code>s</code> replaces it with what you type, and <code>&gt;</code> or <code>&lt;</code> shifts its lines (with a count, that many times). <code>Esc</code>, or the same <code>v</code>/<code>V</code> again, leaves without changing anything. <code>.</code> repeats a visual change over the same amount of text from the cursor. The marker shows <code>v</code> or <code>V</code>.</p>
+<p><strong>Not supported:</strong> registers beyond the unnamed one, marks, macros, <code>:</code> commands, <code>/</code> search, and blockwise visual mode.</p>
 <p>Everything else in the composer (Enter to send, <code>Ctrl-R</code> history search, <code>Ctrl-X Ctrl-E</code>, pasting) works the same in both modes.</p>
+<h2 id="screen-reader-mode">Screen-reader mode</h2>
+<p><code>/screen-reader</code> switches the interactive terminal to plain lines that a screen reader can follow, and remembers it; <code>/screen-reader off</code> switches back. <code>houston --screen-reader</code> (or <code>HOUSTON_SCREEN_READER=1</code> in the environment) turns it on for one launch. In this mode:</p>
+<ul>
+<li><strong>Nothing is redrawn in place.</strong> There is no spinner. What Houston is doing is printed once as a line (&quot;working&quot;, &quot;retrying&quot;, &quot;waiting for approval&quot;, &quot;done in 12s&quot;).</li>
+<li><strong>Messages say who is speaking.</strong> Your prompt is <code>you:</code>, and each stretch of reply starts with <code>houston:</code> (<code>houston, thinking:</code> for its reasoning). Reasoning follows <code>/thoughts</code>: <code>show</code> reads it as it arrives, <code>summary</code> (the default) reads one line per thought under that label, and <code>hide</code> reads nothing.</li>
+<li><strong>Tool calls are sentences</strong>, such as <code>Using tool Read: src/app.ts</code>.</li>
+<li><strong>Diffs are plain lines</strong> marked <code>+</code> and <code>-</code>, with no color or line-number gutter.</li>
+<li><strong>No color or decorative marks.</strong> Meter bars, box lines and bullets are replaced with words or dropped (the context meter reads <code>context 40%</code>).</li>
+<li><strong>Choices are numbered lists.</strong> An approval, a question, a plan or <code>/model</code> lists its options as <code>1.</code>, <code>2.</code> and so on: type the number and press Enter. Typing anything else answers in your own words (<code>n</code> and a reason at an approval, a custom answer to a question), and Enter on its own takes the safe choice (deny, at an approval).</li>
+<li><strong><code>/resume</code> lists this folder's sessions by number</strong>: type one to open it. Search with <code>/resume</code> and some words. Its live filter, preview, renaming, deleting and the all-folders view need the arrow-key picker, so they are off in this mode.</li>
+<li><strong>The composer only appends.</strong> Typed text is echoed once and Backspace erases one character. Pasting several lines still lands as one message. Up and Down, <code>Shift-Tab</code> and <code>Ctrl-U</code> print the prompt again on a new line with the text as it now stands. Ctrl-R search and in-line cursor movement are off in this mode.</li>
+<li><strong>Composer keys that work here:</strong> <code>Ctrl-V</code>/<code>Alt-V</code> and pasting or dropping image files attach images and say so in one line, then print the prompt again with your text. <code>Ctrl-G</code> (or <code>Ctrl-X Ctrl-E</code>) opens the draft in your editor. <code>Ctrl-Z</code> suspends to the shell, and <code>fg</code> prints the prompt again with the draft. <code>Esc Esc</code> clears the draft (Up brings it back), or opens <code>/rewind</code> on an empty prompt. <code>Ctrl-C</code> discards the draft into history too. Invisible characters are removed from what you send, as in the full composer.</li>
+<li><strong>Composer keys that are off here:</strong> undo and redo (<code>Ctrl-_</code>, <code>Ctrl-^</code>) and the <code>Ctrl-S</code> stash, since they rewrite the line in place. Pressing them does nothing.</li>
+<li><strong><code>Ctrl-O</code> and <code>/transcript</code> print the whole session</strong> as plain lines, ending with <code>end of transcript</code>, instead of opening the full-screen viewer.</li>
+<li><strong>Typing while it works</strong> is not drawn on screen; Enter says whether the line went to the running turn or was queued for after it.</li>
+</ul>
+<p>It also turns on reduced motion (below). <code>/settings</code> shows whether it is on.</p>
+<h2 id="reduced-motion">Reduced motion</h2>
+<p><code>/reduce-motion</code> holds the activity line still while a turn runs: a fixed mark instead of the spinning one, with the elapsed time updated every few seconds instead of ten times a second. It is remembered; <code>/reduce-motion off</code> turns the animation back on. Setting <code>HOUSTON_REDUCE_MOTION=1</code> in the environment turns it on for that launch. <code>/settings</code> shows whether it is on. Nothing else in the terminal animates.</p>
         </div>
-        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/settings-and-keys"><span>Previous</span>Settings and keys</a><a class="docs-next" href="/docs/slash-commands"><span>Next</span>Slash commands</a></nav>
+        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/importing-from-other-tools"><span>Previous</span>Importing from other tools</a><a class="docs-next" href="/docs/slash-commands"><span>Next</span>Slash commands</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -155,6 +237,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -189,13 +272,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -208,6 +294,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

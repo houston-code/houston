@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Being told when it needs you | Houston docs</title>
   <meta name="description" content="A long run can stop on an approval, a question, or a plan, and then it's just waiting." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/being-told-when-it-needs-you" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A long run can stop on an approval, a question, or a plan, and then it's just waiting.",
   "url": "https://houstoncode.ai/docs/being-told-when-it-needs-you",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -89,20 +89,34 @@
         <div class="prose">
 <p>A long run can stop on an approval, a question, or a plan, and then it's just waiting. The interactive terminal tells you, two ways:</p>
 <ul>
-<li><strong>The tab title</strong> always shows the state: what it's doing, that it needs approval, or that it's idle, with the project name so you can tell sessions apart. It's ambient, never interruptive.</li>
+<li><strong>The tab title</strong> always shows the state: what it's doing, that it needs approval, or that it's idle, with the chat's title (from its first message, a generated one, <code>--name</code>, or <code>/rename</code>) and the project name so you can tell sessions apart. It's ambient, never interruptive.</li>
+<li><strong>Progress for the terminal itself.</strong> While a turn runs, Houston tells the terminal so a tab, taskbar button or session list can show it: a busy indicator (OSC 9;4) on Windows Terminal, Ghostty, WezTerm, ConEmu and iTerm2 3.6 or later, and the working, waiting, done or error state (OSC 7501) to any terminal that reads it. A failed turn shows the error state. Not sent inside tmux or screen, nor in screen-reader mode. Set <code>/config progress</code> (or <code>&quot;tuiProgress&quot;</code> in settings.json) to <code>off</code> to stop it, or to <code>passthrough</code> to send it through tmux (with tmux's <code>allow-passthrough</code> on).</li>
 <li><strong>A bell and a notification</strong> fire when a run needs you or finishes, but only when you've switched away from the terminal. (Houston asks the terminal to report focus. If your terminal doesn't, they fire either way rather than staying silent.)</li>
 </ul>
 <p><strong>What rings:</strong> needing approval, needing an answer, a plan awaiting a verdict, an error, a finished turn, and a pull request opened or merged. Ordinary progress is quiet, and stopping a run yourself never pings you (you're obviously there).</p>
 <ul>
-<li>Turning off notifications in Settings turns off the bell and notification here too. The title still updates.</li>
+<li><strong>One reminder.</strong> If a turn finishes while you're away and you still haven't typed anything a minute later, it sends one more: &quot;Houston is waiting for your next message&quot;. Typing or coming back to the window cancels it, and it fires at most once per turn.</li>
 <li>Notifications use the terminal's own channel, so they need no extra tools. Not every terminal supports them; the bell works everywhere.</li>
 </ul>
+<p><strong>Choosing the signals.</strong> <code>/notify</code> shows the current mode, and <code>/notify &lt;mode&gt;</code> changes it and remembers it. <code>/settings</code> shows it too.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Mode</th><th>Sends</th></tr></thead>
+<tbody>
+<tr><td><code>auto</code></td><td>the bell and the terminal's notification (the default)</td></tr>
+<tr><td><code>osc</code></td><td>the terminal's notification only, no bell</td></tr>
+<tr><td><code>bell</code></td><td>the bell only</td></tr>
+<tr><td><code>off</code></td><td>neither; the window title still updates</td></tr>
+</tbody>
+</table></div>
+<p>Until you pick a mode, turning off notifications in the desktop app's Settings means <code>off</code> here too.</p>
+<p><strong>In the desktop app</strong>, a native notification fires for the same events while Houston isn't the focused window, and clicking it opens that chat. Settings &gt; General &gt; Notifications can also <strong>play a sound</strong>: a short rising chime when a turn finishes (or fails), and a soft double knock when the agent needs your input (an approval, a question, a plan to review, or a server's form). Sounds are off by default, play only while Houston isn't the focused window, and work independently of notifications. Turning the setting on plays the chime once so you know what to expect.</p>
+<p>The same page has <strong>Send test notification</strong>, which shows one right away even while Houston is focused. On macOS the system asks once whether Houston may notify, the first time it shows one, so this is a way to answer that while you're watching. On macOS and Windows, <strong>Open system notification settings</strong> opens the system page where Houston's notifications can be allowed, in case nothing appeared.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/how-hard-the-model-thinks"><span>Previous</span>How hard the model thinks (/reasoning)</a><a class="docs-next" href="/docs/running-your-own-commands"><span>Next</span>Running your own commands (!)</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -110,6 +124,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -144,13 +159,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -163,6 +181,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

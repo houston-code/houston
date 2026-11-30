@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Settings and keys | Houston docs</title>
   <meta name="description" content="Settings opens as a full page over the window. Back to app (at the top of the sidebar) or Esc returns to the chat." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/settings-and-keys" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Settings opens as a full page over the window. Back to app (at the top of the sidebar) or Esc returns to the chat.",
   "url": "https://houstoncode.ai/docs/settings-and-keys",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -101,13 +101,22 @@
 <div class="table-wrap"><table>
 <thead><tr><th>Group</th><th>Pages</th></tr></thead>
 <tbody>
-<tr><td><strong>AI</strong></td><td>Providers &amp; Models, Agent Behavior, Tools, MCP Servers, Hooks, Memory</td></tr>
+<tr><td><strong>AI</strong></td><td>Providers &amp; Models, Agent Behavior, Tools, Customize, MCP Servers, Hooks, Scheduled Runs, Memory, Import</td></tr>
 <tr><td><strong>App</strong></td><td>General, Appearance, Keyboard</td></tr>
-<tr><td><strong>Security</strong></td><td>Permissions (the default approval mode, permission rules, trusted folders, sandbox egress), Workspace (additional folders the agent may use)</td></tr>
+<tr><td><strong>Security</strong></td><td>Permissions (the default approval mode, permission rules, trusted folders, sandbox egress), Workspace (whether new chats start in a worktree, and additional folders the agent may use)</td></tr>
 <tr><td><strong>About</strong></td><td>installed version and a manual &quot;Check for updates&quot;, diagnostics, legal</td></tr>
 </tbody>
 </table></div>
+<p><strong>Appearance</strong> sets how the app looks, and every change shows at once:</p>
+<ul>
+<li><strong>Color theme:</strong> System (follows your OS), Dark, or Light.</li>
+<li><strong>Chat text size:</strong> Small, Default, or Large. Scales the whole chat, code included.</li>
+<li><strong>Density:</strong> Comfortable, or Compact for less space between messages.</li>
+<li><strong>Code theme:</strong> Default, High contrast, or Muted, for code blocks, the Files preview, and diffs. Every theme keeps code readable in both light and dark.</li>
+<li><strong>Accent color:</strong> Default (blue in dark, indigo in light), Violet, Green, Orange, or Pink. It colors buttons, links, the selected chat, and your messages in light mode, with a shade for each of light and dark that keeps text readable.</li>
+</ul>
 <p><strong>Check for Updates…</strong> is also in the app menu on macOS, and the Help menu on Windows and Linux.</p>
+<p><strong>What's new.</strong> After an update, the first launch shows a one-line summary of the release: a small popup in the desktop app, and a line above the first prompt in the terminal. Each keeps its own record, so each shows it once per update, whichever you open first. A fresh install shows nothing.</p>
 <p><strong>API keys</strong> are encrypted with the OS keychain and stay in the app's main process.</p>
 <h2 id="saving-and-undo">Saving and undo</h2>
 <ul>
@@ -136,11 +145,11 @@
 <li><strong>Linux:</strong> unlock or install a keyring (such as GNOME Keyring or KWallet), then restart.</li>
 </ul>
         </div>
-        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/models"><span>Previous</span>Models</a><a class="docs-next" href="/docs/the-terminal-composer"><span>Next</span>The terminal composer</a></nav>
+        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/models"><span>Previous</span>Models</a><a class="docs-next" href="/docs/importing-from-other-tools"><span>Next</span>Importing from other tools</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -148,6 +157,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys" aria-current="page">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -182,13 +192,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -201,6 +214,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

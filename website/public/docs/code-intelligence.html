@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Code intelligence (language servers) | Houston docs</title>
   <meta name="description" content="When a language server for the project's language is installed, Houston uses it the way an editor would: to check the agent's edits, and to give the agent..." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/code-intelligence" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "When a language server for the project's language is installed, Houston uses it the way an editor would: to check the agent's edits, and to give the agent...",
   "url": "https://houstoncode.ai/docs/code-intelligence",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -110,6 +110,7 @@
 <li>the language server, or else a fast checker (<code>eslint</code>, <code>ruff</code>/<code>pyflakes</code>, <code>gofmt</code>) for other files</li>
 <li>no check at all</li>
 </ul>
+<p>Checkers and formatters come from the project first: each folder's <code>node_modules/.bin</code>, then its <code>.venv</code> or <code>venv</code>, then the virtualenv you activated (<code>$VIRTUAL_ENV</code>), and only then your PATH, so the versions the project pins are the ones that run. The Python language server is pointed at the project's virtualenv interpreter too, so its imports resolve.</p>
 <h2 id="navigation-tools">Navigation tools</h2>
 <p>These are offered only when a server is installed for a language the project uses, so a project without one pays nothing for them.</p>
 <div class="table-wrap"><table>
@@ -141,7 +142,7 @@
 </tbody>
 </table></div>
 <p><strong>Adding others.</strong> In Settings &gt; <strong>Tools</strong> &gt; <strong>Language servers</strong>, add a JSON list of <code>{ &quot;id&quot;, &quot;command&quot;, &quot;extensions&quot; }</code> entries (plus optional <code>args</code>, <code>languageId</code>, <code>rootMarkers</code>). Reusing a built-in id (<code>typescript</code>, <code>python</code>, <code>go</code>, <code>rust</code>, <code>clangd</code>) replaces it.</p>
-<p><strong>What's installed:</strong> Settings &gt; Tools &gt; <strong>Optional integrations</strong> and <code>/doctor</code> both show it.</p>
+<p><strong>What's installed:</strong> Settings &gt; Tools &gt; <strong>Optional integrations</strong> and <code>/doctor</code> both show it. There, each missing integration (<code>gh</code>, ripgrep, a formatter, or a language server) that a package manager on this machine can install has an <strong>Install</strong> button: it opens the terminal with the install command typed in (for example <code>brew install gh</code>, <code>winget install --id GitHub.cli -e</code>, or <code>npm install -g typescript-language-server typescript</code>) but not run. Check it and press Enter to run it.</p>
 <h2 id="how-servers-run">How servers run</h2>
 <ul>
 <li>They start on demand, one per language and project, are reused across turns, and stop after ten idle minutes or when Houston quits.</li>
@@ -155,7 +156,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -163,6 +164,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -197,13 +199,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -216,6 +221,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

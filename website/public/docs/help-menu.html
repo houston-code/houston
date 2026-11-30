@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Help menu | Houston docs</title>
   <meta name="description" content="The desktop app's Help menu is last in the menu bar on every platform." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/help-menu" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "The desktop app's Help menu is last in the menu bar on every platform.",
   "url": "https://houstoncode.ai/docs/help-menu",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -93,7 +93,10 @@
 <li><strong>Houston Guide</strong> opens this guide on houstoncode.ai/docs, written for the latest release.</li>
 <li><strong>Houston Website</strong> opens houstoncode.ai.</li>
 <li><strong>Houston on GitHub</strong> opens the repository, where you can browse open issues and add a 👍 to the ones you want fixed first.</li>
-<li><strong>Report an Issue</strong> opens a new GitHub issue.</li>
+<li><strong>Open Logs</strong> shows Houston's log file (<code>houston.log</code> in the app's profile folder) in your file manager. Keys and tokens are scrubbed from it, but it can name your folders, so read it before attaching it to a public report. It records errors from the window too. Set <code>HOUSTON_LOG_LEVEL</code> to <code>debug</code>, <code>info</code> (the default), <code>warn</code>, or <code>error</code> to log more or less.</li>
+<li><strong>If the window crashes or stops responding,</strong> Houston logs it and reloads the window (after 15 seconds for one that stopped responding); a run that was going keeps going and reappears. It reloads at most three times a minute: a fourth crash within a minute leaves the window as it is. A crash also saves a crash dump on your computer. Crash dumps are never uploaded.</li>
+<li><strong>Report an Issue…</strong> first shows the text a new GitHub issue will start with: your Houston version, platform, and a summary of the diagnostics (each check's name and status, as in <code>/doctor</code>). It includes no logs, file paths, keys, or names you chose (MCP servers and custom providers are only counted). If Houston saved crash dumps in the last two weeks, it lists their file names so you can choose to attach one. <strong>Open GitHub</strong> opens the issue in your browser with that text filled in; describe what happened there before you submit. Both are also in the command palette.</li>
+<li><strong>In the terminal,</strong> <code>/feedback</code> (or <code>/bug</code>) shows the same report, then opens or prints the prefilled new-issue link, and says where the log file is.</li>
 <li><strong>Take the Tour…</strong> plays the getting-started tips again.</li>
 <li><strong>On macOS</strong> it also has the system search field: type part of a command's name (for example &quot;settings&quot;) to find it in the menus.</li>
 <li><strong>On Windows and Linux</strong> it also holds <strong>Share Houston…</strong> and <strong>Check for Updates…</strong>, which sit in the app menu on macOS.</li>
@@ -103,7 +106,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -111,6 +114,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -145,13 +149,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -164,6 +171,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu" aria-current="page">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

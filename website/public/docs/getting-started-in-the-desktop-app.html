@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Getting started in the desktop app | Houston docs</title>
   <meta name="description" content="On first launch, the welcome screen shows a three-step Get started checklist:" />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/getting-started-in-the-desktop-app" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "On first launch, the welcome screen shows a three-step Get started checklist:",
   "url": "https://houstoncode.ai/docs/getting-started-in-the-desktop-app",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -89,11 +89,13 @@
         <div class="prose">
 <p>On first launch, the welcome screen shows a three-step <strong>Get started</strong> checklist:</p>
 <ol>
-<li><strong>Connect a model.</strong> Paste an API key for Anthropic, OpenAI, or Gemini (it's checked with a live model listing before it's saved), or point at a local Ollama or LM Studio server.</li>
-<li><strong>Open a project folder.</strong></li>
-<li><strong>Send a first task.</strong> When only this step is left, the cursor moves into the message box (which glows) and the step suggests a task: &quot;Explain how this project is organized.&quot; for a folder with files, or &quot;Build a simple to-do list web page in this folder.&quot; for an empty one.</li>
+<li><strong>Connect a model.</strong> Paste an API key for Anthropic, OpenAI, or Gemini (it's checked with a live model listing before it's saved), or point at a local Ollama or LM Studio server. The panel says which model a new key starts on, and shows what a key looks like. When it opens it looks for Ollama and LM Studio on their usual ports and marks the ones already running, without saving anything. <strong>More providers</strong> opens Settings &gt; Providers &amp; Models for OpenRouter, Bedrock, Vertex, Azure, other hosts, and custom endpoints.</li>
+<li><strong>Open a project folder.</strong> Choose one, reopen a recent folder listed under the step, or drag a folder from your file manager onto the window.</li>
+<li><strong>Send a first task.</strong> When only this step is left, the cursor moves into the message box (which glows) and the step suggests a task: &quot;Explain how this project is organized.&quot; for a folder with files, or &quot;Build a simple to-do list web page in this folder.&quot; for an empty one. Click the suggestion to put it in the message box.</li>
 </ol>
-<p>Each step ticks itself off from the app's real state, and the checklist goes away for good once the first task is sent.</p>
+<p><strong>Keys you already exported.</strong> The desktop app only uses keys saved in its secure store, never one that happens to be in its environment. When it starts and finds <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code> or <code>GEMINI_API_KEY</code> set for a provider with no saved key, it asks once: <strong>Use it</strong> checks the key with the provider and saves it, so the app and the terminal stop needing it entered twice; <strong>Not now</strong> stops asking for that provider. The notice shows only the provider, the variable's name, and the key's last four characters, and nothing is saved unless you choose <strong>Use it</strong>. An app opened from the Dock or Start menu often doesn't see variables set in your shell profile; when it does, the Connect panel offers the same key above the key box.</p>
+<p>Each step ticks itself off from the app's real state, and the checklist goes away for good once the first task is sent. After that, every empty new chat shows a row of starter tasks suited to the folder (for a project: explain it, find a bug, add tests, suggest improvements; for an empty folder: small things to build). Clicking one puts the task in the message box to edit or send. Below them, <strong>Recent folders</strong> lists the last few project folders you opened; click one to start a new chat there.</p>
+<p><strong>Switching folders.</strong> The folder button in the control bar opens a short menu of recent folders plus <strong>Choose folder…</strong> (with no recents yet it opens the folder picker straight away). You can also drag a folder onto the window from anywhere outside the message box to start a new chat in it; images dropped on the message box are still attached to your message. File &gt; Open Recent lists the same folders.</p>
 <p><strong>Changing your mind.</strong> While the checklist is open, each finished step shows what it set and has a <strong>Change</strong> button, so you can switch model, provider, or folder before your first task:</p>
 <ul>
 <li>on &quot;Connect a model&quot; it reopens the panel with the saved key (<strong>Replace key</strong> swaps it) and a model picker</li>
@@ -112,7 +114,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app" aria-current="page">Getting started in the desktop app</a></li>
@@ -120,6 +122,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -154,13 +157,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -173,6 +179,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

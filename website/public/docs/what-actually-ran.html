@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>What actually ran (the receipt) | Houston docs</title>
   <meta name="description" content="A turn that ran checks or changed files ends with a line marked Recorded by Houston under the agent's last message." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/what-actually-ran" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A turn that ran checks or changed files ends with a line marked Recorded by Houston under the agent's last message.",
   "url": "https://houstoncode.ai/docs/what-actually-ran",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -91,6 +91,7 @@
           <ul>
             <li><a href="#what-it-lists">What it lists</a></li>
             <li><a href="#todo-items-it-can-t-back">Todo items it can't back</a></li>
+            <li><a href="#before-it-finishes">Before it finishes</a></li>
             <li><a href="#an-accepted-plan-s-progress">An accepted plan's progress</a></li>
             <li><a href="#outcomes-it-can-t-tell">Outcomes it can't tell</a></li>
             <li><a href="#where-it-lives">Where it lives</a></li>
@@ -99,7 +100,7 @@
         <div class="prose">
 <p>A turn that ran checks or changed files ends with a line marked <strong>Recorded by Houston</strong> under the agent's last message. For example:</p>
 <p><code>No tests ran · install failed (no network) · build failed · 14 files changed</code></p>
-<p>Houston builds it from the commands it executed and the files its tools changed. <strong>The agent can't write it</strong>, so it's what to check the agent's own summary against: if the reply says the tests pass and the receipt says no tests ran, believe the receipt.</p>
+<p>Houston builds it from the commands it executed and the files its tools changed. In a git repository that includes files a shell command changed (a <code>sed -i</code>, <code>git apply</code>, a heredoc, a code generator): Houston compares <code>git status</code> and each listed file's size and modification time before and after a command that may write, so a read-only command like <code>ls</code> or <code>git log</code> costs nothing. Files git ignores aren't counted, and in a very large repository where that comparison is slow, Houston stops making it for the rest of the turn. <strong>The agent can't write it</strong>, so it's what to check the agent's own summary against: if the reply says the tests pass and the receipt says no tests ran, believe the receipt.</p>
 <h2 id="what-it-lists">What it lists</h2>
 <ul>
 <li><strong>Checks.</strong> Commands that test, typecheck, build, lint, install, start a server, or send an HTTP request to a local server, each with its real exit code. For most test runners (pytest, vitest, jest, mocha, node:test, cargo, unittest) it also shows the passed and failed counts from the runner's own summary. When the agent prints a test's status with <code>echo</code> (<code>npm test; echo &quot;exit=$?&quot;</code>), the exit code shown is the one that echo printed for the test, not the echo's own, and a later part of the command that times out doesn't count against the test.</li>
@@ -108,7 +109,9 @@
 <li><strong>Subagents.</strong> Commands a writable subagent ran, each by name with its exit code and which subagent ran it (even an <code>ls</code>, since you didn't watch it happen), and files a subagent changed, marked with who changed them.</li>
 <li><strong>Your verify command</strong>, when Houston runs it at the end of a turn.</li>
 <li><strong>Background commands:</strong> how one ended, or that it's still running (for a dev server).</li>
-<li><strong>Stale checks.</strong> A check that ran before the turn's last file change says so, since it may not cover the final code.</li>
+<li><strong>Stale checks.</strong> A check that ran before the turn's last file change says so, since it may not cover the final code. When the last test run is one of these, the line says so too: &quot;Tests passed (12) before the last change&quot;.</li>
+<li><strong>Skipped and dropped tests.</strong> The line says how many tests the last run skipped. When the same test command runs more than once in a turn and its last run ran fewer tests than an earlier one, or skipped more, it says that too (&quot;Tests passed (11, down from 12, 1 skipped, up from 0)&quot;) and the receipt is highlighted the way it is for a failure, since a deleted test or an added skip can make a failing suite look green.</li>
+<li><strong>Test edits to review.</strong> Edits the agent's file tools made that loosen a test: a deleted test file, an added skip or focus marker (<code>.skip(</code>, <code>.only(</code>, <code>xit(</code>, <code>@pytest.mark.skip</code>, <code>t.Skip(</code>, <code>#[ignore]</code>), fewer assertions or fewer tests in a test file, a <code>package.json</code> test script that now always passes (<code>|| true</code>, <code>--passWithNoTests</code>), or a test runner config (vitest, jest, pytest) that changed which tests run. Houston compares each file with how it was before the turn, so a test moved to another file with its assertions isn't listed, and neither are new tests. When the agent is about to finish with one of these, it's asked once to restore the test or to explain in its reply why the change is right, and the receipt is highlighted. Changes made only through shell commands (<code>rm</code>, <code>sed -i</code>) aren't seen, and Plan mode is skipped.</li>
 </ul>
 <h2 id="todo-items-it-can-t-back">Todo items it can't back</h2>
 <p>When the agent marks a todo done that says a check ran (&quot;Backend tests with pytest&quot;, &quot;Verify the build&quot;) and no passing run of that check is recorded this turn:</p>
@@ -117,7 +120,18 @@
 <li>the agent is told at the moment it marks it</li>
 <li>the todo list itself stays as the agent wrote it</li>
 </ul>
+<p>A run counts only if it came after the turn's last file change. When the only passing run came before a later edit, the receipt lists the item as marked done, checked only before the last change, and the agent is told to run it on the final code.</p>
 <p>Items about writing something (&quot;Write tests for the API&quot;) never need a run behind them.</p>
+<h2 id="before-it-finishes">Before it finishes</h2>
+<p>When the agent ends a turn after changing files, Houston checks its own record of the turn and, if something is still open, tells the agent once before it finishes:</p>
+<ul>
+<li>todo items from this turn's list that are still pending or in progress</li>
+<li>no test, typecheck, build, or lint run that passed after the last code change (a change to prose only, such as a README, doesn't need one)</li>
+<li>a last test run that failed</li>
+<li>a todo marked done that claims a check nothing backs</li>
+<li>test edits to review (listed above)</li>
+</ul>
+<p>The agent then closes the gap or says in its reply why it can't (no test suite, a check only you can run). It's one note per turn, built from what already ran, with no extra commands. Nothing is sent when there is no gap, or on the turn's last step (the one where the agent writes its summary with tools off): there is no step left to close a gap in, so the summary stands as the answer, and the receipt still lists what it found. The verification command is skipped on that step for the same reason. To turn it off, clear the checkbox that starts &quot;Before the model finishes after changing files&quot; in Settings &gt; Agent Behavior &gt; Loop control, or set <code>&quot;doneEvidenceNote&quot;: false</code> in settings.</p>
 <h2 id="an-accepted-plan-s-progress">An accepted plan's progress</h2>
 <p>After you accept a plan, each turn that works on it shows how far along it is, counting every turn since you accepted it. For example: &quot;plan: 9 of 11 files, 1 of 3 checks passed&quot;.</p>
 <ul>
@@ -130,7 +144,7 @@
 <p>These show as unknown rather than passed:</p>
 <ul>
 <li>an HTTP request made without <code>curl -f</code> (so an error page still exits 0)</li>
-<li>a test whose exit code is hidden by what follows it (<code>pytest | tail</code>, <code>pytest; echo done</code>)</li>
+<li>a test whose exit code is hidden by what follows it (<code>pytest | tail</code>, <code>pytest; echo done</code>), when its output has no test summary Houston can read (a summary it can read decides the outcome)</li>
 <li>a page that loaded with nothing on it checked</li>
 </ul>
 <h2 id="where-it-lives">Where it lives</h2>
@@ -146,7 +160,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -154,6 +168,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -188,13 +203,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -207,6 +225,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

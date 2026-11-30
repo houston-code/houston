@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Spawn separate sessions | Houston docs</title>
   <meta name="description" content="A subagent reports back into the current turn. spawn_session instead spins off a separate chat that runs in the background." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/spawn-separate-sessions" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A subagent reports back into the current turn. spawn_session instead spins off a separate chat that runs in the background.",
   "url": "https://houstoncode.ai/docs/spawn-separate-sessions",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -96,9 +96,11 @@
         <div class="prose">
 <p>A subagent reports back into the current turn. <code>spawn_session</code> instead spins off a <em>separate</em> chat that runs in the background.</p>
 <ul>
-<li><strong>What it gets:</strong> the agent hands it a task, optionally on its own git branch and worktree. It starts fresh with its prompt or, with context &quot;fork&quot;, with a copy of the spawning chat so far.</li>
+<li><strong>What it gets:</strong> the agent hands it a task. It starts fresh with its prompt or, with context &quot;fork&quot;, with a copy of the spawning chat so far.</li>
+<li><strong>Its own checkout.</strong> In a git repository it runs on a new branch and worktree by default (named after its title, like <code>houston/docs-pass-1a2b3c</code>), branched from what the spawning chat has checked out, so two sessions never edit one folder. The agent can name the branch and base, or keep the session in the same folder when you ask for that. A repository with no commits yet has nothing to branch from, so the session shares the folder.</li>
 <li><strong>Never more permissive.</strong> It inherits the current approval policy.</li>
-<li><strong>When it finishes,</strong> the chat that started it gets a short report (title, whether it worked, the start of its answer) as a Houston note at the start of its next turn, and you see a notice in the transcript.</li>
+<li><strong>After outside text, it asks.</strong> Once the chat has read anything from outside (see &quot;Untrusted content&quot; under <a href="/docs/memory-across-sessions">&quot;Memory across sessions&quot;</a>), <code>spawn_session</code> and <code>schedule_run</code> ask you first in every mode, past an allow rule and &quot;Allow for this chat&quot;: the agent writes the new session's first message, which that session reads as yours. A session started from such a chat (including a proposal you start) is marked, so its own memory saves ask too. A chat that spawned a session counts as having read outside text once that session can report back.</li>
+<li><strong>When it ends,</strong> the chat that started it gets a short report (title, how it ended, the start of its answer) as a Houston note, and you see a notice in the transcript. The report says whether it finished, failed, was stopped, or hit a limit (the step limit, the model's output limit, or a stall), so unfinished work isn't reported as done. A chat that is working hears it at its next step; an idle one continues on its own (see <a href="/docs/background-work-wakes-the-chat">&quot;Background work wakes the chat&quot;</a>).</li>
 </ul>
 <h2 id="in-the-desktop-app">In the desktop app</h2>
 <ul>
@@ -112,14 +114,15 @@
 <ul>
 <li>they run non-interactively, and anything needing an approval is declined automatically</li>
 <li>they're saved as ordinary conversations you can open later with <code>/resume</code> or <code>--resume &lt;id&gt;</code></li>
+<li>when one ends, a line says how (finished, failed, was stopped, or hit a limit), and <code>/sessions</code> lists each one the same way</li>
 <li>a one-shot headless run waits for its spawned sessions before exiting</li>
 </ul>
         </div>
-        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/context-worktrees-and-history"><span>Previous</span>Context, worktrees, and history</a><a class="docs-next" href="/docs/proposed-sessions"><span>Next</span>Proposed sessions</a></nav>
+        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/background-work-wakes-the-chat"><span>Previous</span>Background work wakes the chat</a><a class="docs-next" href="/docs/proposed-sessions"><span>Next</span>Proposed sessions</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -127,6 +130,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -161,13 +165,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions" aria-current="page">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -180,6 +187,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

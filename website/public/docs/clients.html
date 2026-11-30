@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Clients (where Houston runs) | Houston docs</title>
   <meta name="description" content="Houston runs in six places. All of them share one agent core, so tools, permissions, and skills behave the same everywhere." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/clients" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Houston runs in six places. All of them share one agent core, so tools, permissions, and skills behave the same everywhere.",
   "url": "https://houstoncode.ai/docs/clients",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -110,12 +110,12 @@
 <tr><td>Editor integration</td><td><code>houston --acp</code></td><td>editors that support ACP agents</td></tr>
 </tbody>
 </table></div>
-<p><strong>Desktop-only surfaces.</strong> The sidebar, the Preview panel, the integrated terminal and Files panel, rendered diagrams, and the tools that need a browser engine (<code>view_localhost</code> and <code>render_mockup</code>). Spawned sessions run in every client, but only the desktop app lists them in a sidebar.</p>
+<p><strong>Desktop-only surfaces.</strong> The sidebar, the Preview panel, the integrated terminal and Files panel, rendered diagrams, and the tools that need a browser engine (<code>view_localhost</code>, <code>browser_session</code>, and <code>render_mockup</code>). Spawned sessions run in every client, but only the desktop app lists them in a sidebar.</p>
 <h2 id="desktop-app">Desktop app</h2>
 <p>The full GUI:</p>
 <ul>
 <li>a chat sidebar and diffs</li>
-<li>a right-hand dock with a <strong>Background tasks</strong> list of background commands (stop them, read their output, see which port each one holds) and the live <strong>Preview</strong></li>
+<li>a right-hand dock with a <strong>Background tasks</strong> list of background commands (stop them, read their output, see which port each one holds), the live <strong>Preview</strong> (it opens by itself, once per chat, when the agent starts a dev server and its address shows up; turn that off in Settings &gt; Tools &gt; Preview), the <strong>Changes</strong> in the project, its <strong>Files</strong>, and a waiting <strong>Plan review</strong>. It opens on the tab you used last. A plan opens it on its review and puts it back as it was once you answer. <strong>View &gt; Reset Layout</strong> (or &quot;Reset layout&quot; in the command palette) closes it and the terminal and side chat, and puts every panel back to its first-launch size</li>
 <li>Settings</li>
 </ul>
 <p><strong>Chat status.</strong> Each chat in the sidebar has a status dot:</p>
@@ -130,18 +130,87 @@
 </table></div>
 <ul>
 <li><strong>Read and unread.</strong> A chat's ⋯ menu (or ⌥U / Alt+U) marks it unread or read. The filter menu marks every chat read, or sorts the ones that want attention first.</li>
+<li><strong>Grouping by folder or date.</strong> Under <strong>Group chats by</strong> in the filter menu, choose <strong>Project folder</strong> (a worktree chat goes under its repository) or <strong>Date</strong> (Today, Yesterday, This week, Older) to split the chats outside your own groups into sections. Pinned chats and your groups stay as they are, and each section collapses on its own. <strong>Your groups only</strong> (the default) turns it off. The choice is remembered.</li>
+<li><strong>Labels.</strong> A chat can carry any number of labels, on top of the one group it's in. Tick them under <strong>Labels</strong> in its ⋯ menu, or make a new one there; the first two show beside the title. The tag button on a section's header (Pinned, a group, Ungrouped, or an automatic section) filters that section to the chats carrying any of the labels you tick, and the count reads &quot;2 of 5&quot; while it's on. Each section keeps its own filter, and it's remembered. A spawned chat that matches keeps the chat that started it on screen. <strong>Manage labels</strong> in the filter menu renames, recolors, and deletes them; deleting a label takes it off every chat. Dragging into a filtered section moves the chat in but doesn't reorder it, and search ignores label filters.</li>
+<li><strong>Right-click menus.</strong> Right-click a chat in the sidebar for the same actions as its ⋯ menu. Right-click a message to copy it (or just the text you selected) and for that message's own actions: rewind or edit one of yours, or mark unread from a reply.</li>
 <li><strong>Picking up where you left off.</strong> A reply's hover actions include <strong>Mark unread from here</strong>, and reopening an unread chat lands on a &quot;New&quot; divider above the first reply you haven't seen.</li>
+<li><strong>When, and what it cost.</strong> Each message shows when it was sent (&quot;5m ago&quot;; hover for the full date and time). Under a turn's last reply, a quiet line names the model that answered and what the turn spent: tokens in and out, and the cost when the model's price is known. Messages saved by older versions show none of this.</li>
+<li><strong>Suggested next message.</strong> Off by default. Turn on <strong>Suggest a next message when a turn ends</strong> (Settings, Agent) and, after each turn, the chat's own model writes one short follow-up, shown faintly in the empty message box. <code>Tab</code> puts it in the box to send or change. Each suggestion is a small extra request to the model (the same kind as the one that names a chat), billed like any other. The terminal (<code>houston -i</code>) shows it the same way, dim in the empty prompt with <code>Tab</code> to take it, under the same setting.</li>
+<li><strong>Message box.</strong> <code>Ctrl+R</code> searches the messages you sent before, from every folder (type to filter, <code>Ctrl+R</code> or the arrows for an older match, <code>Enter</code> to put it in the box). A very large paste (40 lines or more, or about 4,000 characters) folds into a <strong>Pasted text</strong> chip that is sent as pasted; <strong>Expand</strong> puts it back in the box. Dropping a file attaches it like <strong>+ Attach files</strong>: a text file's contents go in the message, and a binary file such as a PDF by name only.</li>
+<li><strong>Why a turn stopped, after a reload.</strong> When a turn ends without finishing (an error, your Stop, the step limit, the model's output limit, or a stall), the notice that said so is saved with the chat, so reopening it shows the same notice in place. The terminal (<code>/resume</code>, <code>--continue</code>, <code>--resume &lt;id&gt;</code>) and editors that load a session say it too.</li>
 <li><strong>Back where you were after a restart.</strong> Houston reopens the chat that was open when you quit. If that chat was deleted, or its folder or worktree is gone, it opens a new chat in your last folder instead.</li>
 <li><strong>Seeing what's waiting at a glance.</strong> A collapsed group's header, the collapsed sidebar, and the app icon count what's waiting (the Dock badge on macOS, a dot on the Windows taskbar button; turn it off under Settings, Notifications). A &quot;N need you&quot; pill in the title bar opens the next chat waiting on you, and clicking a desktop notification opens the chat it's about.</li>
+</ul>
+<p><strong>More than one window.</strong> <strong>File &gt; New Window</strong> opens another window on a new chat, and a chat's ⋯ menu has <strong>Open in New Window</strong>. Each window shows its own chat, and the sidebar lists every chat in all of them.</p>
+<ul>
+<li>If another window already shows that chat, it comes to the front instead of a second copy opening.</li>
+<li>A run keeps going, and stays live, in any window showing its chat. Approvals and questions can be answered there, even after the window that started the run closes.</li>
+<li>Notifications and the app icon badge cover every window. Clicking a notification opens the window showing that chat.</li>
+<li>A settings change made in one window (the approval mode new chats start in, the model, the theme) applies in every window, and so does a chat created, renamed, pinned, archived or deleted in one: every sidebar shows it.</li>
+<li>Only the first window remembers its size and position for the next launch. Others open slightly offset from the window you're in.</li>
+<li>On Windows and Linux, closing the last window quits Houston, and Houston asks first if work is still running. Closing any other window quits nothing.</li>
+</ul>
+<p><strong>Links.</strong> The desktop app opens <code>houston://</code> links from a browser, another app, or the terminal. Only three kinds do anything:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Link</th><th>Opens</th></tr></thead>
+<tbody>
+<tr><td><code>houston://open?path=/path/to/folder</code></td><td>a new chat in that folder</td></tr>
+<tr><td><code>houston://chat/&lt;chat id&gt;</code></td><td>that chat (the window already showing it comes to the front)</td></tr>
+<tr><td><code>houston://settings/&lt;page&gt;</code></td><td>Settings at that page (<code>models</code>, <code>tools</code>, <code>permissions</code>, …); <code>houston://settings</code> alone opens the first page</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>A link never runs a command, sends a message, or changes a setting.</li>
+<li>Opening a folder Houston hasn't opened before (not a recent folder, and no chat in it) asks first. Network and device paths (a Windows share such as <code>\\host\share</code> in any spelling, including <code>/\host\share</code> and <code>\\?\UNC\...</code>) are refused before Houston looks at them.</li>
+<li>From a terminal, <code>houston open [dir]</code> (the standalone CLI) opens a folder, the current one by default, in the desktop app, and <code>houston open --chat &lt;id&gt;</code> opens a saved chat there. Inside <code>houston -i</code>, <code>/open-in-app</code> hands the chat you're in to the app.</li>
+<li>Only one copy of the desktop app runs per profile. Launching it again brings the open window forward and passes it the link.</li>
 </ul>
 <h2 id="interactive-terminal">Interactive terminal</h2>
 <p><code>houston -i</code> keeps a chat open in your terminal.</p>
 <ul>
 <li>The conversation streams live, and you answer approvals and questions inline.</li>
+<li><strong>Links in replies.</strong> Web links and files in the folder a reply names (in a link, in backticks, or as a path like <code>src/app.ts:12</code>) are clickable in terminals that support hyperlinks (Cmd- or Ctrl-click in most); a labelled link still shows its target beside it. A script, app or other file a click could run is never linked. Links are off when color is off (no TTY, <code>NO_COLOR</code>) and in screen-reader mode. Tables narrow their widest columns to fit the terminal, wrapping long cells, and a long code line wraps under the block's edge.</li>
+<li><strong>What a run shows.</strong> Tool calls read the way the desktop's rows do: a burst of file reads prints as one line (&quot;Read 3 files  a.ts, b.ts, c.ts&quot;), directory listings get no line (<code>/verbose</code> shows every call), a tool that returned images says how many, and a finished review ends with its severity tally (&quot;2 high · 1 low&quot;). A turn stopped from somewhere other than your keyboard (a hook, another client) says &quot;Stopped.&quot;. The line that ends each turn names the model or models it ran on, then its tokens and cost.</li>
 <li>Slash commands switch settings mid-session.</li>
-<li><code>--continue</code> reopens this folder's most recent chat at launch; <code>--resume &lt;id&gt;</code> reopens a specific one.</li>
+<li><code>--continue</code> reopens this folder's most recent chat at launch; <code>--resume &lt;id&gt;</code> reopens a specific one, wherever it was saved: a chat from another folder opens in that folder (when it still exists), and a worktree chat in its worktree.</li>
+<li><code>--screen-reader</code> starts in screen-reader mode: plain lines, no redraws, and numbered choices. See &quot;Screen-reader mode&quot;.</li>
+<li><strong>First run.</strong> With no model ready, it lists the providers that take a key, then the hosts that need none: Ollama and LM Studio on their usual ports, and any endpoint added with <code>houston providers add</code>. It asks each host for its models first, so the list says which are running; picking a running one starts on it and remembers it. For an added endpoint that lists no models, you can type a model id instead. <code>/login</code> shows the same list later.</li>
+<li><strong>Managing providers.</strong> The terminal does what Settings, Providers &amp; models does:
+<ul>
+<li><code>/login edit &lt;provider&gt;</code> changes a provider's base URL, region, project, Azure endpoint and API version, or Foundry resource, with today's value as the Enter answer (<code>-</code> clears an optional one), then its custom headers. A header value is read hidden, kept in the same encrypted store the desktop app uses, and never shown. The standalone CLI can't store header values; it names the <code>cli-headers.json</code> scope to put them under instead.</li>
+<li><code>/login remove &lt;provider&gt;</code> removes a provider you added (asks first, then offers to forget its key). Built-in providers stay; the one this chat runs on is refused until you switch with <code>/model</code>.</li>
+<li><code>/login forget-key &lt;provider&gt;</code> forgets a stored API key, and says when an environment variable still supplies one.</li>
+<li><code>/model refresh [provider]</code> asks a provider for its models (by default this chat's) and adopts the list, keeping labels you set, as Fetch models does. It says which models are new and which are no longer listed; an empty answer leaves the list alone.</li>
+</ul></li>
+<li><strong>A typo is an error.</strong> An unknown flag, a flag missing its value, or a stray word (<code>houston &quot;fix the bug&quot;</code>) stops with a message and the usage, instead of opening an empty session. To run a prompt once, use <code>-p</code>. <code>houston --help</code> lists every flag.</li>
 </ul>
 <p>See <a href="/docs/the-terminal-composer">&quot;The terminal composer&quot;</a> for how to type, paste, and edit a message.</p>
+<h3 id="session-flags">Session flags (interactive and <code>-p</code>)</h3>
+<p>These shape the whole session, interactive or one-shot, and never change your saved settings. A bad value, a file that can't be read, or a folder that isn't there exits with code 2 before anything runs.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>-C, --cwd &lt;dir&gt;</code></td><td>the project folder to work in (default: the current directory)</td></tr>
+<tr><td><code>--effort &lt;off|low|medium|high|xhigh&gt;</code></td><td>the chat's starting reasoning effort (interactive: <code>/reasoning</code> still changes it)</td></tr>
+<tr><td><code>--allowed-tools &lt;list&gt;</code> / <code>--disallowed-tools &lt;list&gt;</code></td><td>restrict the session's tools (see &quot;Automation flags&quot;)</td></tr>
+<tr><td><code>--append-system-prompt &lt;text|@file&gt;</code></td><td>adds instructions in their own marked section of the system prompt</td></tr>
+<tr><td><code>--mcp-config &lt;file&gt;</code></td><td>adds MCP servers for this session only</td></tr>
+<tr><td><code>--add-dir &lt;dir&gt;</code></td><td>another folder the agent may read and edit this session; repeat it for more, or add one later with <code>/add-dir</code> (see &quot;Working across repos&quot;)</td></tr>
+<tr><td><code>-n, --name &lt;title&gt;</code></td><td>the chat's title, set at the start (a resumed chat is renamed); it is never replaced by a generated one</td></tr>
+</tbody>
+</table></div>
+<p>An interactive session prints which of these are in effect when it starts. The sessions the agent spawns in the background don't inherit them.</p>
+<h3 id="starting-in-a-worktree">Starting in a worktree (<code>-w</code>)</h3>
+<p><code>houston -w [name]</code> (or <code>--worktree</code>) starts the session in a fresh git worktree on a new branch from the folder's current HEAD, so its edits stay off your checkout.</p>
+<ul>
+<li>It is the same kind of worktree the desktop app's worktree chats use: it lives in <code>&lt;repo&gt;/.houston/worktrees/&lt;name&gt;</code>, and the branch is the name you give or a generated one like <code>swift-otter-78dj6e</code>. The chat records it, so the desktop app shows its branch and offers to clean it up as it does for its own.</li>
+<li>The session runs in the worktree: the status line shows its folder and branch.</li>
+<li>Outside a git repository, with a branch name that already exists, or in a repository with no commits yet, it stops with a message and exit code 2. It can't be combined with <code>--continue</code> or <code>--resume</code>.</li>
+<li><strong>Leaving an interactive session.</strong> A worktree with no changes and no commits of its own is removed with its branch. One with work in it is kept unless you answer <code>r</code> to &quot;Keep it or remove it?&quot;. Removing uncommitted changes needs a second, typed <code>remove</code>; commits stay on their branch. A worktree with commits on no branch (made on a detached HEAD) is kept even then, so they are never lost. A kept worktree prints the command that comes back to it: <code>houston --resume &lt;id&gt; -C &lt;path&gt;</code>.</li>
+<li><strong>One-shot (<code>-p</code>).</strong> The worktree is always kept. Its path goes to stderr, and the <code>--json</code> init line carries it as <code>worktree</code>.</li>
+<li><code>--resume &lt;id&gt;</code> of a chat that ran in a worktree opens it in that worktree.</li>
+<li>A signal (Ctrl-C from outside, a closed terminal, <code>kill</code>) never removes it.</li>
+</ul>
 <h2 id="headless">Headless</h2>
 <p><code>houston -p &quot;&lt;prompt&gt;&quot;</code> runs one prompt, writes the result to stdout, and exits. Each model round's text is written once that round has finished.</p>
 <ul>
@@ -152,7 +221,8 @@
 <ul>
 <li><strong>Approvals.</strong> <code>--on-approval &lt;allow|deny|fail&gt;</code> decides what a gated tool call gets. The default is <code>deny</code> (<code>allow</code> under <code>--full-auto</code>). <code>fail</code> also exits non-zero, so a script can tell the run hit a permission wall.</li>
 <li><strong>Questions.</strong> The agent isn't offered <code>ask_user</code>. It is told no user is available, makes the call itself, and states its assumptions in the final answer.</li>
-<li><strong>Shell network.</strong> Under <code>--full-auto</code>, shell commands reach the network through the egress allowlist from the start. Under ask or auto-edit, approving a shell command with <code>--on-approval allow</code> is a plain &quot;Allow&quot;, so the command runs without network. Pass <code>--allow-shell-network</code> to let shell commands reach the network for the run under any policy (see <a href="/docs/shell-sandbox-and-network">&quot;Shell sandbox and network&quot;</a>).</li>
+<li><strong>Early stops.</strong> A reply that ends on a step the agent announced but did not do (&quot;Next I'll add the tests&quot;), or on a question for the user, would end the run with the work undone, so the agent is sent back to keep working, at most twice per prompt.</li>
+<li><strong>Shell network.</strong> Under <code>--full-auto</code>, shell commands reach the network through the egress allowlist from the start. Under ask or auto-edit, approving a shell command with <code>--on-approval allow</code> is an &quot;Allow once&quot;, so the command runs without network. Pass <code>--allow-shell-network</code> to let shell commands reach the network for the run under any policy (see <a href="/docs/shell-sandbox-and-network">&quot;Shell sandbox and network&quot;</a>).</li>
 </ul>
 <h3 id="prompt-from-stdin">Prompt from stdin</h3>
 <ul>
@@ -167,7 +237,7 @@
 <tbody>
 <tr><td><code>--effort &lt;off|low|medium|high|xhigh&gt;</code></td><td>reasoning effort</td></tr>
 <tr><td><code>--max-turns &lt;n&gt;</code></td><td>caps the model steps (a hard cap that never auto-extends)</td></tr>
-<tr><td><code>--max-cost &lt;usd&gt;</code></td><td>the agent wraps up once the run's estimated cost reaches this (a soft ceiling: the step in flight still finishes)</td></tr>
+<tr><td><code>--max-cost &lt;usd&gt;</code></td><td>a hard cost limit: once the run's estimated cost reaches this, the agent gets one last step without tools to summarize, then the run stops (<code>limitReason</code> <code>max-cost</code>, exit 3). It is told to wrap up at 80% of the limit. The step that crosses the limit still finishes, so a run can end slightly above it</td></tr>
 <tr><td><code>--verify &lt;command&gt;</code></td><td>runs this command when the agent stops after editing files, and sends a failure back for a bounded fix-up pass (needs a policy that can edit, such as <code>--full-auto</code>)</td></tr>
 <tr><td><code>--no-memory</code></td><td>runs without the memories saved in earlier sessions (a headless run reads memories but never saves them)</td></tr>
 </tbody>
@@ -176,6 +246,7 @@
 <p><code>--continue</code> (this folder's most recent chat) or <code>--resume &lt;id&gt;</code> runs on that chat's own model and reasoning effort, unless <code>--provider</code>, <code>--model</code>, or <code>--effort</code> says otherwise.</p>
 <p>The approval mode always comes from the flags (read-only unless <code>--full-auto</code>), never from the chat. A chat you use in full auto can't loosen an unattended run.</p>
 <h3 id="automation-flags">Automation flags</h3>
+<p>These work in an interactive session too (see &quot;Session flags&quot;).</p>
 <ul>
 <li><strong><code>--allowed-tools &lt;list&gt;</code> / <code>--disallowed-tools &lt;list&gt;</code></strong> restrict the run's tools. Each entry is a tool name (<code>read_file</code>), a name ending in <code>*</code> (<code>mcp__github__*</code>), or a name with a permission-rule pattern (<code>run_shell(git *)</code>).
 <ul>
@@ -185,21 +256,21 @@
 </ul></li>
 <li><strong><code>--append-system-prompt &lt;text|@file&gt;</code></strong> adds instructions for the run in their own marked section of the system prompt.</li>
 <li><strong><code>--output-schema &lt;file|json&gt;</code></strong> makes the final answer a JSON value matching that JSON Schema. Houston checks it and gives the agent one round to correct a miss.</li>
-<li><strong><code>--mcp-config &lt;file&gt;</code></strong> adds MCP servers for this run only: the <code>mcpServers</code> shape of <code>.houston/settings.json</code>, at most 10. Their tools are named <code>mcp__run-&lt;id&gt;__&lt;tool&gt;</code>.</li>
+<li><strong><code>--mcp-config &lt;file&gt;</code></strong> adds MCP servers for this run only: the <code>mcpServers</code> shape of <code>.houston/settings.json</code>, at most 10. Their tools are named <code>mcp__run-&lt;id&gt;__&lt;tool&gt;</code>, and a local one starts in the run's folder (or in its <code>cwd</code>, resolved against that folder).</li>
 <li><strong><code>--input-format stream-json</code></strong> (with <code>--json</code>) reads one <code>{&quot;type&quot;:&quot;user&quot;,&quot;content&quot;:&quot;...&quot;}</code> line per turn from stdin. Each turn starts after the previous one finishes, until end of input.</li>
 </ul>
 <h3 id="json-output"><code>--json</code> output</h3>
 <p>Lines arrive in this order:</p>
 <ol>
-<li><strong>Init:</strong> <code>{&quot;type&quot;:&quot;system&quot;,&quot;subtype&quot;:&quot;init&quot;, &quot;schemaVersion&quot;, &quot;houstonVersion&quot;, &quot;cwd&quot;, &quot;providerId&quot;, &quot;model&quot;, &quot;approvalPolicy&quot;, &quot;onApproval&quot;, &quot;inputFormat&quot;, &quot;tools&quot;?, ...}</code></li>
+<li><strong>Init:</strong> <code>{&quot;type&quot;:&quot;system&quot;,&quot;subtype&quot;:&quot;init&quot;, &quot;schemaVersion&quot;, &quot;houstonVersion&quot;, &quot;cwd&quot;, &quot;providerId&quot;, &quot;model&quot;, &quot;approvalPolicy&quot;, &quot;onApproval&quot;, &quot;inputFormat&quot;, &quot;tools&quot;?, &quot;worktree&quot;?, ...}</code></li>
 <li><strong>Session:</strong> a <code>session</code> line, when the run is saved.</li>
 <li><strong>Events:</strong> one JSON line per agent event.</li>
 <li><strong>Result:</strong> a summary (one per turn with stream-json input): <code>{&quot;type&quot;:&quot;result&quot;, &quot;schemaVersion&quot;, &quot;status&quot;, &quot;stopReason&quot;, &quot;limitReason&quot;?, &quot;turns&quot;, &quot;costUsd&quot;, &quot;inputTokens&quot;, &quot;outputTokens&quot;, &quot;durationMs&quot;, &quot;finalText&quot;, &quot;receipt&quot;?, &quot;structured_output&quot;?, &quot;schemaErrors&quot;?, &quot;error&quot;?}</code></li>
 </ol>
 <p>In the result line:</p>
 <ul>
-<li><code>status</code> is <code>success</code>, <code>limit</code>, <code>stalled</code>, <code>approval_denied</code>, <code>error</code>, <code>schema_invalid</code>, <code>input_error</code>, or <code>verify_failed</code>.</li>
-<li><code>finalText</code> is the agent's closing answer (the text after its last tool call).</li>
+<li><code>status</code> is <code>success</code>, <code>limit</code>, <code>stalled</code>, <code>approval_denied</code>, <code>error</code>, <code>schema_invalid</code>, <code>input_error</code>, <code>verify_failed</code>, or <code>aborted</code> (stopped by a signal).</li>
+<li><code>finalText</code> is the agent's closing answer (the text after its last tool call, or after the last time Houston sent a finished reply back for another round).</li>
 <li><code>receipt</code> is Houston's record of what the run actually ran (see <a href="/docs/what-actually-ran">&quot;What actually ran&quot;</a>), present when it ran checks or changed files.</li>
 <li><code>structured_output</code> is the answer parsed against <code>--output-schema</code>.</li>
 </ul>
@@ -211,24 +282,42 @@
 <tr><td>0</td><td>the agent finished on its own</td></tr>
 <tr><td>1</td><td>an error or aborted run, a stalled agent, or a call refused under <code>--on-approval fail</code></td></tr>
 <tr><td>2</td><td>a usage error (a bad flag value, an unreadable flag file, or an empty prompt on stdin; nothing ran), or a bad stream-json input line</td></tr>
-<tr><td>3</td><td>the run hit a budget before finishing (its step cap or the model's output limit)</td></tr>
+<tr><td>3</td><td>the run hit a budget before finishing (its step cap, its <code>--max-cost</code> limit, or the model's output limit)</td></tr>
 <tr><td>4</td><td>the final answer still didn't match <code>--output-schema</code> after the corrective round</td></tr>
 <tr><td>5</td><td>the agent finished, but the last <code>--verify</code> check it ran still failed (its fix-up passes ran out)</td></tr>
+<tr><td>129, 130, 143</td><td>stopped by SIGHUP, SIGINT (Ctrl-C), or SIGTERM: the run is cancelled, its commands are stopped, the chat is saved, and <code>--json</code> still gets a result line (<code>status</code> <code>aborted</code>); a second signal exits at once</td></tr>
+<tr><td>141</td><td>stdout was closed by its reader (a pipe into <code>head</code>, say): the run is stopped the same way, with nothing more written to stdout</td></tr>
 </tbody>
 </table></div>
+<p><strong>Stopping Houston stops what the agent started.</strong> When <code>-p</code>, <code>-i</code>, or <code>--acp</code> ends, normally or because the terminal closed or it was sent a signal, it stops the background commands the agent started, its MCP connections, and its language servers before exiting. Background commands get SIGTERM first, so a dev server or <code>docker compose up</code> can shut down cleanly (and stop its containers), and anything still running a moment later is killed. Stopping one background command, from the agent or the Background tasks list, works the same way, with a few seconds' grace. On Windows the stop is immediate.</p>
 <h2 id="standalone-cli">Standalone CLI</h2>
 <p>The same <code>-p</code>, <code>-i</code>, and <code>--acp</code> clients as one self-contained Node script, with no desktop app and no browser engine.</p>
 <ul>
-<li>Runs on headless Linux servers.</li>
-<li>API keys come from environment variables.</li>
+<li><p>Runs on headless Linux servers.</p></li>
+<li><p>API keys come from environment variables.</p></li>
+<li><p>Commands besides the sessions, each its own word after <code>houston</code>:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>houston doctor [--json]</code></td><td>the <code>/doctor</code> checks without a session; exits 1 when one fails (see <a href="/docs/checking-your-setup">&quot;Checking your setup&quot;</a>)</td></tr>
+<tr><td><code>houston mcp ...</code></td><td>lists, adds, removes, and signs in to MCP servers (see <a href="/docs/mcp-servers">&quot;MCP servers&quot;</a>)</td></tr>
+<tr><td><code>houston update [--yes]</code></td><td>checks for a newer release and prints the command that upgrades this install (see <a href="/docs/version-and-updates">&quot;Version and updates&quot;</a>)</td></tr>
+<tr><td><code>houston completion bash|zsh|fish</code></td><td>prints a shell completion script for every flag and command</td></tr>
+<tr><td><code>houston providers ...</code></td><td>manages model providers and their API keys</td></tr>
+<tr><td><code>houston open [dir]</code></td><td>opens a folder in the desktop app</td></tr>
+</tbody>
+</table></div></li>
+<li><p><strong>Shell completion.</strong> Save the script where your shell looks for completions: <code>houston completion bash &gt; ~/.local/share/bash-completion/completions/houston</code>, <code>houston completion zsh &gt; &quot;${fpath[1]}/_houston&quot;</code>, or <code>houston completion fish &gt; ~/.config/fish/completions/houston.fish</code>. It completes commands, flags, and the values some flags take (folders, files, approval policies, effort levels), and runs nothing while you type.</p></li>
 </ul>
 <h2 id="github-action">GitHub Action</h2>
 <p><code>houston-code/houston/action</code> runs the standalone CLI in GitHub Actions, on your own runners, with your own model key from a repository secret. There is no Houston service.</p>
-<p>It has three modes:</p>
+<p>It has five modes:</p>
 <ul>
 <li><strong><code>respond</code></strong> answers an <code>@houston</code> mention from someone with write access, as a reply.</li>
-<li><strong><code>review</code></strong> posts one review comment on a same-repository pull request, from <code>review_changes</code>.</li>
+<li><strong><code>review</code></strong> posts one review on a same-repository pull request, from <code>review_changes</code>, with each finding on a line of the diff as an inline comment.</li>
 <li><strong><code>fix-ci</code></strong> fixes a failed workflow run, pushes the fix to a new <code>houston/</code> branch, and opens a pull request.</li>
+<li><strong><code>implement</code></strong> makes the change an issue asks for (or a scheduled or manual run's prompt), pushes it to a new branch, and opens a pull request. It runs only when a workflow opts in by setting <code>mode: implement</code>.</li>
+<li><strong><code>task</code></strong> works on a scheduled or manual run's prompt read-only and writes its report to the job summary.</li>
 </ul>
 <p>For safety, the action verifies the downloaded CLI's signature first, gives the model only read access to GitHub and no web access, and does all posting and pushing itself. Inputs, example workflows, and the security model are in <code>action/README.md</code> in the Houston repository.</p>
 <h2 id="editor-integration">Editor integration</h2>
@@ -236,11 +325,19 @@
 <p><strong>Set it up:</strong> point the editor's agent setting at the <code>houston</code> command with the <code>--acp</code> argument (the desktop binary takes the same flag).</p>
 <p>The editor's folder becomes the workspace. Its chat panel shows Houston's replies, reasoning, tool calls (with diffs for edits), the todo list as a plan, and context and cost as usage.</p>
 <ul>
-<li><strong>Modes</strong> are the approval policies: Plan, Ask, Auto-edit, Full auto. A new session starts in your default policy, and the editor's mode picker switches it for the rest of the session, a running prompt included.</li>
+<li><strong>Modes</strong> are the approval policies: Plan, Ask, Auto-edit, Full auto. A new session starts in your default policy, and the editor's mode picker switches it for the rest of the session, a running prompt included. The mode you pick is saved on the chat, so reopening it later starts in that mode, as in the terminal.</li>
+<li><strong>Model and reasoning effort</strong> are session options the editor can show as pickers. A change applies from the next prompt and is saved on the chat.</li>
+<li><strong>Launch flags</strong> set defaults for clients that never change them (a benchmark runner, a CI job): <code>--approval &lt;policy&gt;</code> or <code>--full-auto</code> sets the mode new sessions start in, <code>--effort &lt;level&gt;</code> their reasoning effort, and <code>--max-turns &lt;n&gt;</code> a hard step cap on every prompt. <code>--unattended</code> says nobody reads or answers the session while a prompt runs: Houston then works the way a headless run does, making every judgment call itself instead of asking, and when a reply ends on a step it announced but did not do, or on a question, it is sent back to keep working (twice at most). For example <code>houston --acp --unattended --full-auto --max-turns 1000</code>.</li>
+<li><strong>Token usage</strong>: each prompt's reply carries the turn's token totals (input, output, and cached input), alongside the running cost.</li>
+<li><strong>Slash commands</strong> the editor can offer: <code>/review</code>, <code>/init</code>, <code>/compact</code>, <code>/agent &lt;name&gt; &lt;task&gt;</code>, <code>/plan</code>, <code>/ask</code>, <code>/auto</code>, <code>/full</code>, <code>/approval [mode]</code>, <code>/model [name]</code>, <code>/reasoning [level]</code>, <code>/skills</code>, <code>/agents</code> and <code>/help</code>, plus the workspace's own <code>.houston/commands</code>, <code>/&lt;skill-name&gt;</code> for each skill, and <code>/mcp__&lt;server&gt;__&lt;prompt&gt;</code> for each prompt of the session's connected MCP servers (the list is sent again after a turn that connected one). A prompt that starts with another <code>/word</code> is sent as written.</li>
+<li><strong>Titles</strong>: the chat's title is shown to the editor when a session opens and once a turn gives it one.</li>
 <li><strong>Approvals</strong> appear as the editor's permission prompt: Allow (this call), Always allow (saves a permission rule, as in the app), Deny, or Always deny. Dismissing the prompt denies the call. The sandbox and your permission rules apply exactly as in the other clients, and file reads, writes, and commands go through Houston's own tools, not the editor's.</li>
 <li><strong>Plans</strong> from Plan mode arrive as a permission prompt too: accept with edits applied automatically, accept approving each edit, or keep planning. Accepting moves the session's mode.</li>
 <li><strong>Questions</strong> (<code>ask_user</code>) and an MCP server's input requests show as a form when the editor supports ACP forms. Without forms, a question is answered &quot;use your best judgment&quot; and an MCP request is declined, as in headless mode, so a run never hangs.</li>
-<li><strong>Sessions</strong> are Houston conversations. The editor can list and reopen them, and they also show up in the desktop app and in <code>houston -i --resume &lt;id&gt;</code>. MCP servers the editor passes join your own for that session (as <code>run-acp-&lt;name&gt;</code>) and are never saved to your settings.</li>
+<li><strong>Sessions</strong> are Houston conversations. The editor can list and reopen them (with the history replayed, or resumed without it), close one it no longer shows, and delete one. Deleting works as in the desktop app: a running prompt and the chat's background commands stop first. They also show up in the desktop app, and in the terminal's <code>/resume</code> (Ctrl-A lists every folder).</li>
+<li><strong>Extra folders</strong> the editor adds to a session (<code>additionalDirectories</code>) can be read and written by that session's runs, like the folders under Settings &gt; Workspace, but only for that session and never saved. Each must be an existing folder given by its full path.</li>
+<li><strong>A system prompt</strong> from the editor is added after Houston's own instructions, in the same place as headless <code>--append-system-prompt</code>. It can't replace them.</li>
+<li><strong>Compaction</strong> is shown as compaction progress in an editor that supports it, and as a notice otherwise. MCP servers the editor passes join your own for that session (as <code>run-acp-&lt;name&gt;</code>), start in the session's folder, and are never saved to your settings.</li>
 <li><strong>Credentials</strong> resolve as in the CLI: environment variables, then saved keys. With no provider set up, the editor gets an &quot;authentication required&quot; error; an editor that can open a terminal is offered to run <code>houston -i</code>, which walks you through adding one.</li>
 <li><strong>Output and trust.</strong> Stdout carries protocol messages only; diagnostics go to stderr and the log file. A folder that isn't trusted yet gets none of its project's allow rules, hooks, or MCP servers, as in headless mode. Trust it from the desktop app or <code>houston -i</code>.</li>
 </ul>
@@ -249,7 +346,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -257,6 +354,7 @@
             <li><a href="/docs/clients" aria-current="page">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -291,13 +389,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -310,6 +411,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>
