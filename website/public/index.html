@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Houston: open-source AI coding agent, bring your own model</title>
-  <meta name="description" content="Houston is a cross-platform desktop coding agent. Point it at Claude, GPT, Gemini, any OpenAI-compatible API, or a local model, give it a project folder, and let it read, edit, search, and run code. Every action is gated by approval and, where supported, sandboxed." />
+  <title>Houston: an open-source coding agent you can leave in full auto</title>
+  <meta name="description" content="Houston is an open-source coding agent for the desktop and terminal. On macOS and Linux its shell commands run in an OS sandbox: writes stay in your project and network reaches only an allowlist, so it starts in full auto. Bring your own model, no telemetry." />
   <link rel="canonical" href="https://houstoncode.ai/" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Houston" />
-  <meta property="og:title" content="Houston: a cross-platform coding agent" />
-  <meta property="og:description" content="A desktop coding agent that brings your own model. Read, edit, search, and run code. Every action is gated by approval and, where supported, sandboxed." />
+  <meta property="og:title" content="Houston: a coding agent you can leave in full auto" />
+  <meta property="og:description" content="Shell commands run in an OS sandbox on macOS and Linux: writes stay in your project and network reaches only an allowlist. Bring your own model, no telemetry, open source." />
   <meta property="og:url" content="https://houstoncode.ai/" />
   <meta property="og:image" content="https://houstoncode.ai/assets/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Houston, the open-source AI coding agent: powerful enough to ship, safe enough to trust. Bring your own model." />
+  <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Houston: a cross-platform coding agent" />
-  <meta name="twitter:description" content="A desktop coding agent that brings your own model. Every action gated by approval and, where supported, sandboxed." />
+  <meta name="twitter:title" content="Houston: a coding agent you can leave in full auto" />
+  <meta name="twitter:description" content="Shell commands run in an OS sandbox on macOS and Linux: writes stay in your project and network reaches only an allowlist. Bring your own model, no telemetry, open source." />
   <meta name="twitter:image" content="https://houstoncode.ai/assets/og.png" />
-  <meta name="twitter:image:alt" content="Houston, the open-source AI coding agent: powerful enough to ship, safe enough to trust. Bring your own model." />
+  <meta name="twitter:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
 
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -40,15 +40,17 @@
         "alternateName": ["Houston Code", "Houston coding agent"],
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "macOS 13+, Windows 10+, Linux x64",
-        "description": "A cross-platform desktop coding agent. Bring your own model (Claude, GPT, Gemini, any OpenAI-compatible API, or a local model) and let it read, edit, search, and run code under an approval flow.",
+        "description": "An open-source coding agent you can leave in full auto. On macOS and Linux its shell commands run in an OS sandbox that keeps writes inside the project and sends network only to an allowlist. Bring your own model: Claude, GPT, Gemini, any OpenAI-compatible API, or a local model.",
         "url": "https://houstoncode.ai/",
         "downloadUrl": "https://github.com/houston-code/houston/releases/latest",
         "image": "https://houstoncode.ai/assets/og.png",
         "screenshot": ["https://houstoncode.ai/assets/screens/models-dark.png", "https://houstoncode.ai/assets/screens/models-light.png"],
         "featureList": [
           "Bring your own model: Claude, GPT, Gemini, OpenAI-compatible, or local",
-          "Agentic file editing, code search, and shell under an approval flow",
+          "Full auto by default where the OS sandbox is available; web fetches, MCP tools, and commands outside the project still ask",
           "Shell commands confined by the OS sandbox on macOS and Linux, with a per-domain network allowlist",
+          "Shell commands ask first on Windows, which has no OS sandbox yet",
+          "Estimated cost for each chat, with an optional per-turn spending limit",
           "Each chat in its own git worktree, with one-click undo of a turn's file changes",
           "Project guardrails, trusted folders, and admin-locked managed policy",
           "Signed releases with an SBOM and SLSA build provenance",
@@ -85,7 +87,7 @@
           {
             "@type": "Question",
             "name": "What is Houston?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Houston is a cross-platform desktop coding agent. You point it at an AI model and a project folder, and it can read, edit, search, and run code, with every consequential action gated by an approval flow, and shell commands sandboxed where the operating system supports it." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Houston is an open-source coding agent for the desktop and the terminal. You point it at an AI model and a project folder, and it reads, edits, searches, and runs code. On macOS and Linux its shell commands run in an OS sandbox, so a fresh install starts in full auto. Windows has no OS sandbox yet, so there it asks before running shell commands." }
           },
           {
             "@type": "Question",
@@ -95,7 +97,12 @@
           {
             "@type": "Question",
             "name": "Which AI models does Houston work with?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Claude (directly, or through Amazon Bedrock, Google Vertex AI, or Microsoft Foundry), GPT, Gemini, any OpenAI-compatible endpoint, and local models via Ollama or LM Studio. You can switch models per conversation, and the picker shows each model's context window and capabilities." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Claude (directly, or through Amazon Bedrock, Google Vertex AI, or Microsoft Foundry), GPT (directly, or through Azure OpenAI), Gemini, any OpenAI-compatible endpoint, and local models via Ollama or LM Studio. You can switch models per conversation, and the picker shows each model's context window and capabilities." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use my Claude or Gemini subscription?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Anthropic and Google don't allow third-party apps to use their consumer subscriptions, so Houston can't sign in with one. It connects with an API key, your cloud account (Amazon Bedrock, Google Vertex AI, Microsoft Foundry, or Azure OpenAI), any OpenAI-compatible host, or a local model through Ollama or LM Studio. It shows an estimated cost for each chat as you work, and you can set a limit on what a single turn may spend." }
           },
           {
             "@type": "Question",
@@ -110,7 +117,7 @@
           {
             "@type": "Question",
             "name": "Is it safe to let an agent run code on my machine?",
-            "acceptedAnswer": { "@type": "Answer", "text": "You choose an approval mode (from reviewing every action, to auto-approving edits, to full autonomy), and where the OS supports it, shell commands run in a best-effort sandbox. You stay in control of what executes." }
+            "acceptedAnswer": { "@type": "Answer", "text": "On macOS (Seatbelt) and Linux (bubblewrap, when installed), shell commands run in an OS sandbox: they can write only inside the project and a temp folder, and their network reaches only an allowlist of package registries, code hosts, and domains you add. That is why a fresh install there starts in full auto. Even in full auto, Houston asks before it fetches from a new website (unless you turn that off), calls an MCP tool, runs a command that names a path outside the project or could throw away work, or changes a credential file, git hook, or project control file. The sandbox limits writes and network, not reads: a command can still read files outside the project, such as those in your home folder. Windows has no OS sandbox yet, so shell commands run unconfined there and Houston asks before running them, in every mode. The threat model on GitHub describes what Houston defends against and what it doesn't." }
           }
         ]
       }
@@ -153,8 +160,8 @@
   <main id="main">
     <section class="hero">
       <div class="wrap">
-        <h1><span class="eyebrow">Houston: open-source AI coding agent</span> Powerful enough to ship, safe enough to trust</h1>
-        <p class="lede">Bring your own model: Claude, GPT, Gemini, any OpenAI-compatible API, or a local one. Houston reads, edits, searches, and runs code in your project, behind an approval flow you control.</p>
+        <h1><span class="eyebrow">Houston: open-source AI coding agent</span> A coding agent you can leave in full auto</h1>
+        <p class="lede">Shell commands run in an OS sandbox on macOS and Linux: writes stay in your project, and network reaches only package registries, code hosts, and domains you add. Bring your own model, no telemetry, open source.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" id="hero-download" href="#download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
@@ -170,8 +177,7 @@
         <ul class="highlights" aria-label="Highlights">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Runs locally</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No telemetry</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Approval-gated actions</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sandboxed shell</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sandboxed shell on macOS, Linux</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>macOS, Windows, Linux</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Open source</li>
         </ul>
@@ -203,12 +209,13 @@
           <li class="why-card">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             <h3>A real OS sandbox</h3>
-            <p>Shell commands run under Seatbelt on macOS and bubblewrap on Linux (when installed). Writes stay inside the project, and network stays off until you allow it, then only to domains on an allowlist. Where no sandbox exists, Houston says so and never auto-approves.</p>
+            <p>Shell commands run under Seatbelt on macOS and bubblewrap on Linux (when installed). Writes stay inside the project, and network goes through a proxy that allows only package registries, code hosts, and domains you add. The sandbox doesn't block reads, so a command can read files outside the project. Windows has no OS sandbox yet: shell commands run unconfined there, and Houston asks before running them, in every mode.</p>
+            <p><a href="https://github.com/houston-code/houston/blob/main/docs/threat-model.md" rel="noopener">Read the threat model</a> · <a href="/docs/shell-sandbox-and-network">How the sandbox works</a></p>
           </li>
           <li class="why-card">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
             <h3>You approve what matters</h3>
-            <p>Plan mode, ask every time, auto-approve edits, or full auto. Edits show an inline diff before you approve, and your choices can become lasting rules. Reaching the network prompts the first time, even in full auto.</p>
+            <p>Plan mode, ask every time, auto-approve edits, or full auto. Edits show an inline diff before you approve, and your choices can become lasting rules. Even in full auto, fetching from a new website, calling an MCP tool, or running a command that reaches outside the project asks first.</p>
           </li>
           <li class="why-card">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></svg>
@@ -387,7 +394,7 @@
         <div class="faq">
           <details class="faq-item">
             <summary>What is Houston?</summary>
-            <p>Houston is a cross-platform desktop coding agent. You point it at an AI model and a project folder, and it can read, edit, search, and run code, with every consequential action gated by an approval flow, and shell commands sandboxed where the operating system supports it.</p>
+            <p>Houston is an open-source coding agent for the desktop and the terminal. You point it at an AI model and a project folder, and it reads, edits, searches, and runs code. On macOS and Linux its shell commands run in an OS sandbox, so a fresh install starts in full auto. Windows has no OS sandbox yet, so there it asks before running shell commands.</p>
           </details>
           <details class="faq-item">
             <summary>Is Houston free?</summary>
@@ -395,7 +402,11 @@
           </details>
           <details class="faq-item">
             <summary>Which AI models does Houston work with?</summary>
-            <p>Claude (directly, or through Amazon Bedrock, Google Vertex AI, or Microsoft Foundry), GPT, Gemini, any OpenAI-compatible endpoint, and local models via Ollama or LM Studio. You can switch models per conversation, and the picker shows each model's context window and capabilities.</p>
+            <p>Claude (directly, or through Amazon Bedrock, Google Vertex AI, or Microsoft Foundry), GPT (directly, or through Azure OpenAI), Gemini, any OpenAI-compatible endpoint, and local models via Ollama or LM Studio. You can switch models per conversation, and the picker shows each model's context window and capabilities.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use my Claude or Gemini subscription?</summary>
+            <p>No. Anthropic and Google don't allow third-party apps to use their consumer subscriptions, so Houston can't sign in with one. It connects with an API key, your cloud account (Amazon Bedrock, Google Vertex AI, Microsoft Foundry, or Azure OpenAI), any OpenAI-compatible host, or a local model through Ollama or LM Studio. It shows an estimated cost for each chat as you work, and you can set a limit on what a single turn may spend.</p>
           </details>
           <details class="faq-item">
             <summary>Does Houston send my code or data anywhere?</summary>
@@ -407,7 +418,7 @@
           </details>
           <details class="faq-item">
             <summary>Is it safe to let an agent run code on my machine?</summary>
-            <p>You choose an approval mode (from reviewing every action, to auto-approving edits, to full autonomy), and where the OS supports it, shell commands run in a best-effort sandbox. You stay in control of what executes.</p>
+            <p>On macOS (Seatbelt) and Linux (bubblewrap, when installed), shell commands run in an OS sandbox: they can write only inside the project and a temp folder, and their network reaches only an allowlist of package registries, code hosts, and domains you add. That is why a fresh install there starts in full auto. Even in full auto, Houston asks before it fetches from a new website (unless you turn that off), calls an MCP tool, runs a command that names a path outside the project or could throw away work, or changes a credential file, git hook, or project control file. The sandbox limits writes and network, not reads: a command can still read files outside the project, such as those in your home folder. Windows has no OS sandbox yet, so shell commands run unconfined there and Houston asks before running them, in every mode. The <a href="https://github.com/houston-code/houston/blob/main/docs/threat-model.md" rel="noopener">threat model</a> describes what Houston defends against and what it doesn't.</p>
           </details>
         </div>
       </div>

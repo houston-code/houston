@@ -13,14 +13,14 @@
   <text x="72" y="198" font-size="24" font-weight="600" fill="#8ab2ff">Open-source AI coding agent</text>
 
   <g font-size="60" font-weight="700" fill="#e9ecf1" letter-spacing="-1.8">
-    <text x="72" y="266">Powerful enough</text>
-    <text x="72" y="334">to ship, safe</text>
-    <text x="72" y="402">enough to trust.</text>
+    <text x="72" y="266">A coding agent</text>
+    <text x="72" y="334">you can leave</text>
+    <text x="72" y="402">in full auto.</text>
   </g>
 
   <g font-size="26" fill="#9aa3b2">
-    <text x="72" y="458">Bring your own model: Claude, GPT,</text>
-    <text x="72" y="494">Gemini, or a local LLM.</text>
+    <text x="72" y="458">Shell commands run in an OS sandbox</text>
+    <text x="72" y="494">on macOS and Linux. Bring your own model.</text>
   </g>
 
   <g font-size="22" font-weight="500" fill="#e9ecf1">
@@ -29,7 +29,7 @@
     <path d="M254 562l6 6 12-13" fill="none" stroke="#8ab2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     <text x="282" y="569">No telemetry</text>
     <path d="M442 562l6 6 12-13" fill="none" stroke="#8ab2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="470" y="569">Sandboxed</text>
+    <text x="470" y="569">Open source</text>
   </g>
 
   <g clip-path="url(#shot)">

@@ -463,7 +463,7 @@ function shell({ title, description, slug, version, body, groups }) {
   <meta property="og:image" content="${ORIGIN}/assets/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Houston, the open-source AI coding agent: powerful enough to ship, safe enough to trust. Bring your own model." />
+  <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}" />
   <meta name="twitter:description" content="${escapeHtml(description)}" />
