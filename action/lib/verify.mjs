@@ -1,6 +1,6 @@
 // Downloading the standalone CLI from a Houston release and proving it is the file the
-// release workflow published, before anything runs it. The steps are the README's
-// "Verifying downloads": a GPG signature over SHA256SUMS made with the project key (the
+// release workflow published, before anything runs it. The steps are those in
+// docs/verifying-downloads.md: a GPG signature over SHA256SUMS made with the project key (the
 // copy committed next to this action, not one fetched from the release being checked),
 // then the CLI's hash against its SHA256SUMS line. When `cosign` is on PATH, the keyless
 // signature is checked as well. For the release this action version pins, the hash must
@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-/** The project signing key's primary fingerprint, as published in the README. */
+/** The project signing key's primary fingerprint, as published in docs/verifying-downloads.md. */
 export const SIGNING_FINGERPRINT = 'A11DD2824C1EF838D441452F5DD4F6079F8BA5DB'
 
 /** The workflow identity in the release's cosign certificates. */

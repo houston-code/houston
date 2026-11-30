@@ -65,7 +65,7 @@ import { SubagentTermLines } from '@shared/subagents'
 /**
  * The process exit codes of a headless run, so a script or benchmark harness can
  * tell a finished task from one that ran out of budget without parsing output.
- * Documented for users in the README and docs/houston-guide.md; keep them in sync.
+ * Documented for users in docs/headless.md and docs/houston-guide.md; keep them in sync.
  */
 export const HEADLESS_EXIT = {
   /** The agent finished on its own. */

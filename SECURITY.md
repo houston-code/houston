@@ -55,7 +55,7 @@ current code.
 Houston's security model (the shell sandbox per platform, workspace path containment
 for file tools, the approval flow for writes / commands / network egress, and
 encrypted-at-rest key storage) is described in the
-[Security model](README.md#security-model) section of the README and in
+[security model](docs/security-model.md) document and in
 [docs/sandboxing.md](docs/sandboxing.md). The [threat model](docs/threat-model.md)
 sets out which adversaries Houston defends against, what each layer does and does not
 cover, and the known gaps. Reports that account for that model are especially helpful.
@@ -78,7 +78,8 @@ directly from the tool's purpose and are gated by explicit user consent:
 - The agent executing model-authored shell commands or file edits **after you approve
   them**, or under a more autonomous approval policy (*auto-edit* / *full auto*) that
   you deliberately selected. Running a coding agent in *full auto* with network access
-  is equivalent to running untrusted code, as the README notes.
+  is equivalent to running untrusted code, as the
+  [security model](docs/security-model.md) notes.
 - A configured model provider, web-search provider, or Model Context Protocol server
   receiving the data you direct the agent to send it. Those services are governed by
   their own terms, not by Houston.

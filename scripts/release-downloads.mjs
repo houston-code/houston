@@ -59,7 +59,7 @@ export function downloadsTable(names, repo, tag) {
   if (names.includes('SHA256SUMS')) {
     lines.push(
       `To check a download, compare it against ${link(repo, tag, 'SHA256SUMS')}, which is signed with GPG and cosign. ` +
-        `[Verifying downloads](https://github.com/${repo}#verifying-downloads) has the steps.`,
+        `[Verifying downloads](https://github.com/${repo}/blob/main/docs/verifying-downloads.md#verifying-downloads) has the steps.`,
       '',
     )
   }

@@ -1,7 +1,7 @@
 # Roadmap
 
-Houston covers a broad span of coding-agent features (see the **Features** list in
-the [README](./README.md)). This file tracks the items that are intentionally
+Houston covers a broad span of coding-agent features (see the
+[feature list](docs/features.md)). This file tracks the items that are intentionally
 **not done yet**: increments on what already ships (*Deferred*), and bigger
 directions that each need a new surface, integration, or service (*Later*). Each
 notes *why* it's deferred and roughly *what* it would take, so nothing is silently
@@ -12,15 +12,15 @@ dropped.
 - **Programmatic SDK.** A stable, importable API for embedding the agent in other
   Node programs (beyond the one-shot CLI below). *Why deferred:* needs a versioned
   public surface. The packaging groundwork now exists: the standalone CLI
-  (`npm run build:cli`, see the README) already bundles the engine without
+  (`npm run build:cli`, see [docs/cli.md](docs/cli.md)) already bundles the engine without
   Electron via the userData/credentials/agentHost seams, but an SDK is an API
   commitment, not just a bundle. One-shot headless runs (`Houston -p "<prompt>"`)
   already cover scripting/CI.
 
 - **Terminal-first TUI (interactive): foundation shipped, polish remaining.**
   A stay-resident, interactive terminal client you converse with directly
-  (`Houston -i`, see the README), also available Electron-free as the standalone
-  CLI (single-file Node bundle; runs on headless servers, ~60 MB RSS). *Shipped:*
+  (`Houston -i`, see [docs/cli.md](docs/cli.md)), also available Electron-free as the standalone
+  CLI (single-file Node bundle with no Chromium; runs on headless servers). *Shipped:*
   a line-streaming REPL over the shared
   agent core: live output, inline approvals (with a diff preview on writes and an
   unsandboxed-shell warning), `ask_user` elicitation, slash commands, a session
@@ -323,7 +323,7 @@ stays the default; anything hosted would be opt-in.
 
 - **Organization-managed settings beyond permission rules.** A managed policy already
   ships: an administrator can place a machine-wide `managed-settings.json` whose
-  *deny* and *ask* rules outrank every user's own (see the README). Natural next
+  *deny* and *ask* rules outrank every user's own (see [docs/features.md](docs/features.md)). Natural next
   controls are locking which providers and models may be used, which sign-in methods
   are allowed, and which web search modes are permitted, plus local retention limits
   on saved conversations. Central administration (remote feature flags, usage
