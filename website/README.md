@@ -54,6 +54,9 @@ website/
       og.svg            Social-card source (real icon composited at render time)
       og.png            Social-card render (1200×630), generated from og.svg
       screens/          Real product screenshots (see capture tool below), PNG + WebP widths
+      demo/             The landing page's demo video (WebM + MP4) and poster, plus the
+                        GIF the repo README shows; recorded from the real app with
+                        scripted model replies
     .well-known/
       security.txt      RFC 9116 security contact (/security.txt redirects here)
     _headers            Cloudflare Pages security + cache headers

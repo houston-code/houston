@@ -218,11 +218,14 @@ section { padding: 96px 0; }
 .highlights svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--a5); }
 
 .shot { margin: 64px 0 0; }
-.shot img {
+.shot img, .shot video {
   display: block; width: 100%; height: auto;
   border: 1px solid var(--n3); border-radius: var(--r-2); box-shadow: var(--shadow);
 }
 .shot figcaption { margin-top: 12px; font-size: var(--fs-1); color: var(--n4); }
+/* The demo sits under its own section heading, so it skips the hero shot's top gap. */
+.shot.demo { margin-top: 0; }
+.shot video { aspect-ratio: 1440 / 900; background: var(--n2); }
 
 /* ---- Why Houston ---- */
 .why-grid {

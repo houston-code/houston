@@ -64,6 +64,18 @@
         "publisher": { "@id": "https://houstoncode.ai/#org" }
       },
       {
+        "@type": "VideoObject",
+        "@id": "https://houstoncode.ai/#demo",
+        "name": "Houston demo: full auto in an OS sandbox, local model fallback, live preview",
+        "description": "The real Houston app with scripted model replies. In full auto, the OS sandbox refuses a setup script's write outside the project and blocks a download from a host that isn't allowed. When the cloud model can't be reached, the chat finishes on a local model. Then a CSS fix reloads live in the preview.",
+        "thumbnailUrl": "https://houstoncode.ai/assets/demo/houston-demo-poster.jpg",
+        "contentUrl": "https://houstoncode.ai/assets/demo/houston-demo.mp4",
+        "uploadDate": "2026-11-30",
+        "duration": "PT42S",
+        "about": { "@id": "https://houstoncode.ai/#app" },
+        "publisher": { "@id": "https://houstoncode.ai/#org" }
+      },
+      {
         "@type": "Organization",
         "@id": "https://houstoncode.ai/#org",
         "name": "Houston",
@@ -195,6 +207,23 @@
             alt="Houston's model picker open, listing a local Ollama model and the Anthropic Claude, OpenAI GPT, and Google Gemini models, each row showing tool-calling, vision, and reasoning badges and its context-window size." />
           </picture>
           <figcaption>The model picker: every provider in one list, with each model's context window and capabilities.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="demo" aria-labelledby="demo-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="demo-title">Watch it work</h2>
+          <p>Three short runs in the real app: full auto inside the sandbox, a cloud model that drops out, and a fix you watch land in the live preview.</p>
+        </div>
+        <figure class="shot demo">
+          <video id="demo-video" width="1440" height="900" muted loop playsinline controls preload="none"
+            poster="/assets/demo/houston-demo-poster.jpg" aria-describedby="demo-desc">
+            <source src="/assets/demo/houston-demo.webm" type="video/webm" />
+            <source src="/assets/demo/houston-demo.mp4" type="video/mp4" />
+          </video>
+          <figcaption id="demo-desc">The real app with scripted model replies. In full auto, the OS sandbox refuses a setup script's write to ~/.zshrc and blocks a download from a host that isn't allowed. When the cloud model can't be reached, the same chat finishes on a local model. Then a CSS fix reloads live in the preview.</figcaption>
         </figure>
       </div>
     </section>

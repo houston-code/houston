@@ -213,6 +213,20 @@
     });
   }
 
+  // ---- Demo video ----
+  // The video ships without autoplay, so a visitor without JavaScript, or one who asked
+  // for reduced motion, sees the poster and plays it from its controls. Everyone else
+  // gets it playing muted on load. A browser that refuses to autoplay leaves the poster.
+  var demo = $("#demo-video");
+  var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (demo && !reduceMotion && typeof demo.play === "function") {
+    demo.muted = true;
+    try {
+      var playing = demo.play();
+      if (playing && typeof playing.catch === "function") playing.catch(function () {});
+    } catch (e) { /* not playable here: the poster and controls remain */ }
+  }
+
   // Only the landing page has links or a version to fill in. Anywhere else the call would
   // just spend the visitor's unauthenticated GitHub API allowance (60 an hour per IP),
   // which the landing page then needs for its direct download links.
