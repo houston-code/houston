@@ -25,7 +25,7 @@ npm run dev
 
 ## Project layout
 
-See the [Architecture](README.md#architecture) section of the README. The short
+See [docs/architecture.md](docs/architecture.md). The short
 version:
 
 - `src/shared`: types + IPC channel names shared across processes. Add a new

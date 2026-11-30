@@ -12,8 +12,8 @@
 #   HOUSTON_DOWNLOAD_BASE  download from this base URL (testing and mirrors)
 #
 # The checksum guards against a corrupt or truncated download. For an end-to-end
-# signature check, verify SHA256SUMS.asc with the project key as the README's
-# "Verifying downloads" section describes.
+# signature check, verify SHA256SUMS.asc with the project key as
+# docs/verifying-downloads.md in the Houston repository describes.
 #
 # Everything runs inside main(), called on the last line, so a partially
 # downloaded script does nothing.

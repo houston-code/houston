@@ -1,7 +1,7 @@
 # Houston: repo guidance
 
 Notes for anyone changing this repository, human or agent. This file carries the rules
-that are easy to break by accident and expensive to unbreak. [README.md](README.md) has
+that are easy to break by accident and expensive to unbreak. [docs/architecture.md](docs/architecture.md) has
 the architecture, [CONTRIBUTING.md](CONTRIBUTING.md) the full workflow and the reasoning
 behind the guards summarized here.
 

@@ -18,7 +18,7 @@ import {
  *      `HOUSTON_API_KEY_<ID>` form that covers custom providers.
  *   2. `cli-credentials.json` in the profile dir — a flat `{ "<id>": "<key>" }`
  *      map the user creates by hand for keys that should persist across shells.
- *      Plaintext by design (documented in the README): a headless box has no OS
+ *      Plaintext by design (documented in docs/cli.md): a headless box has no OS
  *      keyring to encrypt against, so we follow the same model as other developer
  *      CLIs' credential files and warn when the file is group/world-readable.
  *
