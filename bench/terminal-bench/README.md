@@ -16,7 +16,6 @@ the model provider, so it starts only from your shell, with your key, under a ca
 | `agent.json` | The ACP registry entry template: the published CLI with `--acp --unattended --full-auto --effort high --max-turns 400`. |
 | `agent-entry.mjs` | Writes the entry for one run: as written, pinned to a release, or pointed at a local build. |
 | `tasks.txt` | The 8 tasks the 2026-11 pilot ran, used when you name none. |
-| `RESULTS.md` | Per-trial results of the pilot runs. |
 
 ## Prerequisites
 
@@ -178,8 +177,8 @@ separate decision. What belongs here is the summary table:
 node bench/terminal-bench/spend.mjs ~/.cache/houston-bench/jobs/opus-1 --markdown
 ```
 
-Add it to [RESULTS.md](RESULTS.md) with the job's setup: dataset, Harbor version, build,
-model, and concurrency. `harbor view <jobs-dir>` browses the trajectories locally.
+Record the job's setup with the table: dataset, Harbor version, build, model, and
+concurrency. `harbor view <jobs-dir>` browses the trajectories locally.
 
 Harbor can also launch an agent by name from the ACP registry instead of from a file. That
 needs Houston's entry submitted to the registry first.

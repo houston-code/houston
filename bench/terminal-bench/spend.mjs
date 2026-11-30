@@ -9,8 +9,8 @@
 // session's running cost (`cost.amount`, in USD) priced from its own model table, so a trial
 // that is still running counts from its latest update instead of only once it finishes.
 //
-// Prints one tab-separated row per trial and a TOTAL line, or with --markdown the table
-// RESULTS.md uses. With --cap, exits 3 once the total reaches the cap (the exit code a
+// Prints one tab-separated row per trial and a TOTAL line, or with --markdown a Markdown
+// table. With --cap, exits 3 once the total reaches the cap (the exit code a
 // headless run uses for a limit). Exits 2 on bad arguments or a missing job directory, and 1
 // when a trial's file exists but cannot be read, or (with --cap) when a trial has done work
 // but reported no cost, so the guard never counts it as free. Houston reports no cost for a
