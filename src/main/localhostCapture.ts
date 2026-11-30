@@ -487,6 +487,72 @@ function roundRect(rect: Rect, viewport: { width: number; height: number } = VIE
   }
 }
 
+/** Longest a recapture waits for the offscreen window to deliver a fresh frame. */
+export const FRAME_WAIT_MS = 1_000
+/** How many more times a capture that came back one solid color is retried. */
+export const BLANK_RECAPTURES = 2
+
+/** The slice of a NativeImage a capture is judged by. */
+export interface CapturedImage {
+  isEmpty(): boolean
+  /** Raw pixels, 4 bytes each. */
+  toBitmap(): Buffer
+  toPNG(): Buffer
+}
+
+/**
+ * Whether a raw 4-byte-per-pixel bitmap is one solid color (or has no pixels).
+ * An offscreen window captured before its compositor delivered the page's first
+ * frame comes back like this: a blank white surface.
+ */
+export function isUniformBitmap(bitmap: Buffer): boolean {
+  if (bitmap.length < 4) return true
+  const first = bitmap.readUInt32LE(0)
+  for (let i = 4; i + 4 <= bitmap.length; i += 4) {
+    if (bitmap.readUInt32LE(i) !== first) return false
+  }
+  return true
+}
+
+/**
+ * Capture, and when the result is blank (empty or one solid color), wait for a
+ * fresh frame and capture again, up to `recaptures` more times. A fixed settle
+ * after load is not proof the offscreen window has painted: its first capture
+ * could come back as a white surface while later ones showed the page. A page
+ * that really is one color costs only the retries, then that capture is returned.
+ */
+export async function captureUntilPainted(
+  capture: () => Promise<CapturedImage>,
+  nextFrame: () => Promise<void>,
+  recaptures: number = BLANK_RECAPTURES
+): Promise<CapturedImage> {
+  let image = await capture()
+  for (let i = 0; i < recaptures && (image.isEmpty() || isUniformBitmap(image.toBitmap())); i++) {
+    await nextFrame()
+    image = await capture()
+  }
+  return image
+}
+
+/**
+ * Ask the offscreen window to repaint and resolve once it delivers a frame, or
+ * after `timeoutMs` (a static page that produces no new frame must not stall a
+ * capture). Listening to `paint` is only for the wait: each listener makes
+ * Electron copy every frame into an image.
+ */
+function nextPaint(wc: WebContents, timeoutMs: number = FRAME_WAIT_MS): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer)
+      wc.removeListener('paint', done)
+      resolve()
+    }
+    const timer = setTimeout(done, timeoutMs)
+    wc.on('paint', done)
+    wc.invalidate()
+  })
+}
+
 /**
  * In-memory session (isolated from the app's default session, so it can't touch
  * app cookies/cache and its request filter doesn't affect the main window) whose
@@ -696,7 +762,11 @@ async function openElectronWindow(opts: {
         const r = roundRect(rect, opts)
         return cdpScreenshot(cdp, { ...r, x: r.x + scroll.x, y: r.y + scroll.y })
       }
-      const image = rect ? await wc.capturePage(roundRect(rect, opts)) : await wc.capturePage()
+      const clip = rect ? roundRect(rect, opts) : undefined
+      const image = await captureUntilPainted(
+        () => (clip ? wc.capturePage(clip) : wc.capturePage()),
+        () => nextPaint(wc)
+      )
       return image.toPNG()
     },
     async screenshotFullPage(maxHeight) {

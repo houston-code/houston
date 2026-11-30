@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // `log`), fails the one named `cdpFails`, and lets a test deliver protocol events
 // through `cdpEvent`.
 const fake = vi.hoisted(() => {
+  // Two BGRA pixels of different colors: a page that has painted something.
+  const PAGE_BITMAP = Buffer.from([0xe5, 0x88, 0x1e, 0xff, 0xff, 0xff, 0xff, 0xff])
   const state = {
     results: [] as unknown[],
     fallback: 'ok' as unknown,
@@ -39,6 +41,12 @@ const fake = vi.hoisted(() => {
     sameDocumentLoads: false,
     /** Page scripts answer only after this many ms, as over a real IPC round trip. */
     answerAfterMs: 0,
+    /** What each capturePage returns, in order; once empty, a page with two colors. */
+    captures: [] as { bitmap: Buffer; png: string }[],
+    /** Each capturePage and invalidate call, in order. */
+    frames: [] as string[],
+    /** Whether the window delivers a frame after it is invalidated. */
+    paints: true,
     /** The most recently built window's webContents. */
     lastWebContents: null as { listenerCount(event: string): number } | null
   }
@@ -108,8 +116,15 @@ const fake = vi.hoisted(() => {
     sendInputEvent(event: unknown): void {
       state.inputs.push(event)
     }
-    async capturePage(): Promise<{ toPNG: () => Buffer }> {
-      return { toPNG: () => Buffer.from('PNG') }
+    async capturePage(): Promise<{ isEmpty: () => boolean; toBitmap: () => Buffer; toPNG: () => Buffer }> {
+      state.frames.push('capture')
+      const shot = state.captures.shift() ?? { bitmap: PAGE_BITMAP, png: 'PNG' }
+      return { isEmpty: () => shot.bitmap.length === 0, toBitmap: () => shot.bitmap, toPNG: () => Buffer.from(shot.png) }
+    }
+    invalidate(): void {
+      state.frames.push('invalidate')
+      // The window repaints asynchronously, as the offscreen compositor does.
+      if (state.paints) setTimeout(() => this.emit('paint'), 10)
     }
   }
   class BrowserWindow {
@@ -145,13 +160,17 @@ const fake = vi.hoisted(() => {
     setPermissionRequestHandler: () => {},
     clearStorageData: async () => {}
   }
-  return { state, BrowserWindow, session: { fromPartition: () => ses } }
+  return { state, BrowserWindow, session: { fromPartition: () => ses }, PAGE_BITMAP }
 })
 vi.mock('electron', () => ({ BrowserWindow: fake.BrowserWindow, session: fake.session }))
 
 const {
+  BLANK_RECAPTURES,
+  FRAME_WAIT_MS,
   INVALID_SELECTOR,
   PAGE_TEXT_SCRIPT,
+  captureUntilPainted,
+  isUniformBitmap,
   PRESS_INPUT,
   dialogConsoleEntry,
   expectTextError,
@@ -763,5 +782,91 @@ describe('a zero timeout in the Electron backend', () => {
     fake.state.results = [true]
     const cap = await capture([{ action: 'wait_for', selector: '.ok', timeoutMs: 0 }])
     expect(cap.steps).toEqual([{ step: 'wait for ".ok"', ok: true }])
+  })
+})
+
+describe('blank captures', () => {
+  const WHITE = Buffer.alloc(16, 0xff)
+  const image = (bitmap: Buffer, png = 'PNG') => ({
+    isEmpty: () => bitmap.length === 0,
+    toBitmap: () => bitmap,
+    toPNG: () => Buffer.from(png)
+  })
+
+  it('calls a bitmap uniform only when every pixel is the same color', () => {
+    expect(isUniformBitmap(WHITE)).toBe(true)
+    expect(isUniformBitmap(Buffer.alloc(0))).toBe(true)
+    expect(isUniformBitmap(fake.PAGE_BITMAP)).toBe(false)
+    const lastPixelDiffers = Buffer.alloc(4000, 0xff)
+    lastPixelDiffers[3996] = 0
+    expect(isUniformBitmap(lastPixelDiffers)).toBe(false)
+  })
+
+  it('keeps a painted capture without waiting for another frame', async () => {
+    const nextFrame = vi.fn(async () => {})
+    const shot = await captureUntilPainted(async () => image(fake.PAGE_BITMAP, 'page'), nextFrame)
+    expect(shot.toPNG().toString()).toBe('page')
+    expect(nextFrame).not.toHaveBeenCalled()
+  })
+
+  it('waits for a frame and captures again when the first capture is blank', async () => {
+    const shots = [image(WHITE, 'blank'), image(Buffer.alloc(0), 'empty'), image(fake.PAGE_BITMAP, 'page')]
+    const nextFrame = vi.fn(async () => {})
+    const shot = await captureUntilPainted(async () => shots.shift()!, nextFrame)
+    expect(shot.toPNG().toString()).toBe('page')
+    expect(nextFrame).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns a page that really is one color after a bounded number of retries', async () => {
+    const capture = vi.fn(async () => image(WHITE, 'blank'))
+    const shot = await captureUntilPainted(capture, async () => {})
+    expect(shot.toPNG().toString()).toBe('blank')
+    expect(capture).toHaveBeenCalledTimes(1 + BLANK_RECAPTURES)
+  })
+
+  describe('in the Electron backend', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      Object.assign(fake.state, { results: [], fallback: 'ok', pageText: '', scripts: [], log: [], captures: [], frames: [] })
+      wireLocalhostCapture()
+    })
+    afterEach(() => {
+      fake.state.paints = true
+      fake.state.captures = []
+      vi.useRealTimers()
+      resetCaptureBackend()
+    })
+
+    const capture = async () => {
+      const p = captureLocalhost({ url: 'http://localhost:3000/' })
+      await vi.runAllTimersAsync()
+      return p
+    }
+
+    it('returns the painted page when the first capture of a fresh window is blank', async () => {
+      fake.state.captures = [{ bitmap: WHITE, png: 'blank' }]
+      const result = await capture()
+      expect(result.png.toString()).toBe('PNG')
+      expect(fake.state.frames).toEqual([
+        'capture',
+        'invalidate',
+        'capture'
+      ])
+      expect(fake.state.lastWebContents!.listenerCount('paint')).toBe(0)
+    })
+
+    it('does not stall when the window delivers no new frame', async () => {
+      fake.state.paints = false
+      fake.state.captures = [
+        { bitmap: WHITE, png: 'blank' },
+        { bitmap: WHITE, png: 'blank' },
+        { bitmap: WHITE, png: 'blank' }
+      ]
+      const started = Date.now()
+      const result = await capture()
+      expect(result.png.toString()).toBe('blank')
+      expect(Date.now() - started).toBeGreaterThanOrEqual(BLANK_RECAPTURES * FRAME_WAIT_MS)
+      expect(fake.state.lastWebContents!.listenerCount('paint')).toBe(0)
+    })
   })
 })
