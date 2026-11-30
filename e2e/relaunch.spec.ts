@@ -12,7 +12,7 @@ const KEY = 'sk-e2e-relaunch-test-key'
 /**
  * State written by one launch of the packaged app must be readable by the next: the
  * conversation on disk, and the provider key in the credential store, which is encrypted
- * with the OS keychain through safeStorage. The second turn proves both, since the mock
+ * through safeStorage (with the mock keychain on macOS, see launch.ts). The second turn proves both, since the mock
  * only sees the key and the earlier exchange if the relaunched app restored them.
  */
 test('a conversation and its provider key survive a relaunch', async () => {

@@ -212,6 +212,15 @@ jobs:
       # not just arm64. resolveLaunch() picks release/mac-arm64 or release/mac accordingly.
       - if: startsWith(inputs.os, 'macos')
         run: npm run test:e2e
+      # Playwright's error context and traces, so a red e2e can be diagnosed from the run.
+      - if: failure() && startsWith(inputs.os, 'macos')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: e2e-results-${{ inputs.sbom_label }}
+          retention-days: 7
+          path: test-results/
+          if-no-files-found: ignore
       # Standalone CLI (README "Standalone CLI" section): one platform-independent
       # houston-cli.cjs per release. Built on the Linux leg only — the bundle is
       # pure JS, so any leg would produce the same bytes. The release-publish `draft` job
