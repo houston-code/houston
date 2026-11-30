@@ -35,8 +35,8 @@ export interface ApiKeyCredential {
  * An OAuth token set obtained via an interactive flow. `expiresAt` is epoch
  * milliseconds for the access token; a missing/zero value means "unknown / never
  * checked". MCP-server token sets (minted by `src/main/mcp/oauth.ts`) also carry
- * their client registration and token endpoint so a refresh needs no re-discovery;
- * the provider OAuth flow is still a stub — see `src/main/oauth.ts`.
+ * their client registration and token endpoint so a refresh needs no re-discovery.
+ * No model provider signs in through OAuth yet.
  */
 export interface OAuthCredential {
   type: 'oauth'

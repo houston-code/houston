@@ -20,7 +20,7 @@ import { log } from './logger'
  * your prompt or nags about a version that isn't newer is worse than none.
  */
 
-/** The public releases feed (source repo is private; distribution is not). */
+/** The latest-release endpoint of the project's GitHub Releases. */
 const LATEST_RELEASE_API = 'https://api.github.com/repos/houston-code/houston/releases/latest'
 
 /** How long a successful check is reused before asking again. */
