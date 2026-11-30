@@ -15,6 +15,10 @@ confinement that isn't there.
 Code: [`src/main/sandbox/`](../src/main/sandbox/): `select.ts` (backend choice + honest
 probe), `darwin.ts` (Seatbelt), `linux.ts` (bubblewrap), `windows.ts`, `unsandboxed.ts`.
 
+For how the sandbox fits with the approval layer, folder trust, and the rest of
+Houston's defenses, and what none of them cover, see the
+[threat model](threat-model.md).
+
 ## What we actually need
 
 The macOS and Linux backends give us one specific primitive:
@@ -55,6 +59,56 @@ runtime looks missing. Windows has no
 broadly-available primitive with the same shape, which is why its backend runs
 unconfined. The rest of this document records *why* the obvious Windows candidates were
 rejected, so the decision isn't re-litigated from scratch.
+
+## macOS: `sandbox-exec` is deprecated, and Houston still uses it
+
+Apple marks `sandbox-exec` as deprecated: its man page says so and points app
+developers to the App Sandbox instead. Houston uses it anyway, deliberately:
+
+- **It ships on every supported macOS**, at `/usr/bin/sandbox-exec`, with no install,
+  admin rights, or entitlement needed.
+- **It still works.** It remains functional on current macOS (the CI checks below
+  exercise it on every macOS leg), and the Seatbelt engine it drives is the one macOS
+  itself enforces.
+- **The system and widely used tools depend on the same mechanism.** macOS ships
+  Seatbelt profiles for many of its own services (under
+  `/System/Library/Sandbox/Profiles`), and developer tools such as Swift Package
+  Manager and Bazel sandbox build steps with `sandbox-exec`.
+- **Nothing else fits.** The App Sandbox confines a whole signed app through
+  entitlements fixed at signing time. It can't give each shell command its own
+  profile with the project as the only writable folder, which is the primitive
+  Houston needs (see above).
+
+What Houston does about the risk:
+
+- The backend calls `/usr/bin/sandbox-exec` by absolute path, and `sandboxAvailable`
+  in [`select.ts`](../src/main/sandbox/select.ts) checks that same path. If it were
+  missing, Houston would select the unconfined backend, report `sandboxed: false`,
+  start a fresh install in ask, and ask before shell commands until you consent to
+  unconfined shell for the chat, as on Windows. It would not claim confinement it
+  doesn't have.
+- [`darwin.test.ts`](../src/main/sandbox/darwin.test.ts) pins the generated profile
+  on every CI host.
+- The behavioral conformance suite
+  ([`conformance.test.ts`](../src/main/sandbox/conformance.test.ts)) runs against the
+  real Seatbelt backend on the macOS legs of CI (the merge queue's macOS arm64 leg,
+  both macOS legs nightly, and any pull request labeled `full-ci`): writes outside the
+  project denied, network denied and proxied, signals scoped to the command's own
+  processes.
+  The same legs run the packaged-app e2e
+  ([`e2e/agent-turn.spec.ts`](../e2e/agent-turn.spec.ts)), which runs an approved
+  shell command through the OS sandbox inside the built app, and the macOS release
+  build runs that e2e again on the signed app. Unlike the Linux `linux-sandbox` job,
+  the macOS legs don't set `HOUSTON_REQUIRE_SANDBOX`, so if `sandbox-exec` were ever
+  missing from a runner the suite would skip its confinement checks rather than fail.
+
+If Apple removed `sandbox-exec`, macOS would fall back to the unconfined,
+consent-gated behavior described for Windows below until a replacement existed. There
+is no drop-in replacement with the same shape today. The candidates are calling the
+Seatbelt API that `sandbox-exec` wraps (`sandbox_init`, also deprecated) from a small
+helper, or running commands in a lightweight Linux VM through Apple's Virtualization
+framework and confining them there with bubblewrap, at the cost of a VM per workspace
+and a Linux toolchain instead of the host's.
 
 ## File tools: containment that holds while a shell runs (all backends)
 

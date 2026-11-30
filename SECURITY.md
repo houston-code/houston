@@ -56,8 +56,9 @@ Houston's security model (the shell sandbox per platform, workspace path contain
 for file tools, the approval flow for writes / commands / network egress, and
 encrypted-at-rest key storage) is described in the
 [Security model](README.md#security-model) section of the README and in
-[docs/sandboxing.md](docs/sandboxing.md). Reports that account for that model are
-especially helpful.
+[docs/sandboxing.md](docs/sandboxing.md). The [threat model](docs/threat-model.md)
+sets out which adversaries Houston defends against, what each layer does and does not
+cover, and the known gaps. Reports that account for that model are especially helpful.
 
 The packaged app is hardened against being started as something else by another
 program running as the same user. Its Electron fuses ignore the Node debugger flags
