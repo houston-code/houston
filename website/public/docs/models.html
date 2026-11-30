@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Models | Houston docs</title>
   <meta name="description" content="Bring any model with your own key: Anthropic, OpenAI, Google, any OpenAI-compatible endpoint, or a local model runtime." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/models" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Bring any model with your own key: Anthropic, OpenAI, Google, any OpenAI-compatible endpoint, or a local model runtime.",
   "url": "https://houstoncode.ai/docs/models",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -89,24 +89,38 @@
         <nav class="docs-toc" aria-labelledby="toc-models">
           <h2 id="toc-models">On this page</h2>
           <ul>
+            <li><a href="#local-and-openai-compatible-models">Local and OpenAI-compatible models</a></li>
             <li><a href="#each-chat-keeps-its-own-settings">Each chat keeps its own settings</a></li>
             <li><a href="#when-a-model-isn-t-found">When a model isn't found</a></li>
             <li><a href="#claude-through-your-cloud-account">Claude through your cloud account</a></li>
             <li><a href="#gpt-models-on-azure-openai">GPT models on Azure OpenAI</a></li>
             <li><a href="#dropped-connections">Dropped connections</a></li>
+            <li><a href="#behind-a-proxy">Behind a proxy</a></li>
+            <li><a href="#when-a-turn-fails">When a turn fails</a></li>
+            <li><a href="#a-smaller-model-for-side-tasks">A smaller model for side tasks</a></li>
             <li><a href="#fallback-models">Fallback models</a></li>
+            <li><a href="#web-search-without-a-search-key">Web search without a search key</a></li>
           </ul>
         </nav>
         <div class="prose">
 <p>Bring any model with your own key: Anthropic, OpenAI, Google, any OpenAI-compatible endpoint, or a local model runtime.</p>
 <p><strong>To add one:</strong> open Settings, add a provider and its key, fetch its live model list, and pick a model.</p>
 <ul>
-<li>The picker shows each model's context window and capability badges (tool calling, vision, reasoning).</li>
+<li>The picker shows each model's context window and capability badges: <strong>T</strong> tool calling, <strong>V</strong> images (vision), <strong>R</strong> reasoning. A legend under the list says what each letter means.</li>
+<li>Each provider's default model is marked <strong>Recommended</strong>.</li>
+<li>A <strong>Recent</strong> section at the top lists the last few models your chats ran on, so switching back is one click. It hides while you search.</li>
 <li>It warns you before you pick a model that can't call tools.</li>
 <li>Keys are stored encrypted by the OS keychain and never reach the app's interface.</li>
 </ul>
+<h2 id="local-and-openai-compatible-models">Local and OpenAI-compatible models</h2>
+<ul>
+<li><strong>Reasoning shows as reasoning.</strong> Compatible servers send a model's thinking in different ways: a <code>reasoning_content</code> or <code>reasoning</code> field, OpenRouter's <code>reasoning_details</code>, or a <code>&lt;think&gt;…&lt;/think&gt;</code> block at the start of the reply. Houston shows all of them as the model's reasoning, not as its answer. On OpenRouter, the reasoning is sent back with later requests so the model can carry it across tool calls; other servers never receive it back.</li>
+<li><strong>Tool calls written as text still run.</strong> When a local model writes its tool call into the reply instead of as a real call (bare or fenced JSON, <code>&lt;tool_call&gt;</code> blocks, Qwen3-Coder's <code>&lt;function=…&gt;</code> format, or Mistral's <code>[TOOL_CALLS]</code>), Houston runs it, as long as it names a tool the request offered and nothing else is in the reply.</li>
+<li><strong>Ollama's context size.</strong> Ollama runs a model with a context it picks at load time, often far smaller than the model supports, and silently drops the start of a longer prompt (Houston's instructions and tool definitions go first). When Ollama reports that context (a loaded model, or <code>num_ctx</code> in its Modelfile) and the first request of a turn won't fit, Houston says so and names the fix: start Ollama with <code>OLLAMA_CONTEXT_LENGTH=32768</code> (or more), or add <code>PARAMETER num_ctx 32768</code> to the model's Modelfile and run <code>ollama create</code>. Ollama's OpenAI-compatible endpoint takes no context setting per request, so Houston can't raise it for you.</li>
+</ul>
 <h2 id="each-chat-keeps-its-own-settings">Each chat keeps its own settings</h2>
 <p>A chat's model, reasoning effort, and approval mode belong to that chat.</p>
+<p>In the desktop app, the reasoning and approval pickers above the message box list every option with a line saying what it does. Next to them a badge reads <strong>Sandboxed</strong> when shell commands run confined by the operating system, or <strong>No sandbox</strong> when this computer has none Houston can use.</p>
 <ul>
 <li>Changing one in a chat changes that chat only. Other chats, including ones running at the same time, keep theirs.</li>
 <li>Reopening a chat (or resuming it with <code>/resume</code>) brings back the settings it was using. In the terminal, a <code>--provider</code>, <code>--model</code>, <code>--approval</code>, or <code>--full-auto</code> flag given with <code>--continue</code> or <code>--resume</code> wins over the chat's own for that session.</li>
@@ -116,7 +130,7 @@
 <p><strong>Changing the defaults:</strong></p>
 <ul>
 <li><strong>Desktop app:</strong> the controls on the new-chat screen set the defaults, and <strong>Use for new chats</strong> in an open chat makes its settings the defaults.</li>
-<li><strong>Terminal:</strong> add <code>--default</code> to change the default as well as the current chat: <code>/model &lt;id&gt; --default</code>, <code>/reasoning high --default</code>, <code>/approval ask --default</code>.</li>
+<li><strong>Both:</strong> add <code>--default</code> to change the default as well as the current chat: <code>/model &lt;id&gt; --default</code>, <code>/reasoning high --default</code>, <code>/approval ask --default</code>. In the desktop app, <code>--default</code> alone (<code>/model --default</code>) makes the chat's current setting the default, and <code>/model</code> needs an exact model name for it (a search opens the picker, which changes the chat only).</li>
 </ul>
 <h2 id="when-a-model-isn-t-found">When a model isn't found</h2>
 <p>If a provider answers that it doesn't serve a model (the id is mistyped, the model was retired, or your key can't use it):</p>
@@ -146,6 +160,7 @@
 <li><strong>Vertex</strong> needs no API key either. Run <code>gcloud auth application-default login</code> if you haven't already. The project is usually inferred from your credentials, so leave it blank unless you need a specific one.</li>
 <li><strong>Foundry</strong> is the exception: it does take an API key. The resource name is the <code>my-resource</code> part of <code>https://my-resource.services.ai.azure.com</code>.</li>
 </ul>
+<p><strong>Stuck sign-ins.</strong> If Bedrock or Vertex can't get credentials within 30 seconds (an expired SSO session, a <code>credential_process</code> waiting for input, a metadata server lookup on a machine outside the cloud), the turn stops with an error that says which credential source didn't answer and what to run, such as <code>aws sso login</code> or <code>gcloud auth application-default login</code>. Houston doesn't retry it on its own, and Stop ends the wait at any time.</p>
 <p><strong>Model lists.</strong> The picker shows each model under one name whichever host you use. None of the three publishes a model list, so Houston ships a curated one, and &quot;Fetch&quot; restores it rather than calling out to the network. If your account can use a model that isn't listed, add its id by hand.</p>
 <h2 id="gpt-models-on-azure-openai">GPT models on Azure OpenAI</h2>
 <p>Add &quot;Azure OpenAI&quot; from the provider picker to use GPT models on your own Azure resource. Settings needs three things:</p>
@@ -159,9 +174,41 @@
 <p>When the provider is overloaded, rate-limiting, or drops the connection, Houston retries the turn with a growing pause between attempts and tells you it's retrying.</p>
 <ul>
 <li><strong>No duplicate answers.</strong> If part of the reply had already appeared, it's discarded and the turn starts over, so you only ever keep one copy. The desktop app removes the partial text, the terminal marks it as discarded (it can't erase what it printed), and headless mode never writes it to stdout.</li>
-<li><strong>Stalled connections are cut.</strong> A reply that stops arriving for two minutes (a network switch or a laptop waking from sleep can leave the connection open but dead) is treated as dropped and retried on a fresh connection.</li>
+<li><strong>Stalled connections are cut.</strong> A reply that stops arriving for two minutes (a network switch or a laptop waking from sleep can leave the connection open but dead) is treated as dropped and retried on a fresh connection. A model served from your own machine or private network (Ollama, LM Studio, and other local servers) gets ten minutes, since loading a model or reading a long prompt can take that long before the first word, and so does a Chat Completions request that asks for reasoning, which streams nothing while the model thinks. A stall that long is retried once, not waited out like an outage.</li>
+<li><strong>Outages are waited out.</strong> If the network goes away after the provider has already answered in this run, Houston keeps retrying for up to five minutes and picks up when the connection comes back. Before the provider has answered once, a connection failure gets the usual few attempts, so a mistyped address fails fast.</li>
+<li><strong>Rate limits are named.</strong> When the provider throttles a request (HTTP 429), the notice says so, how long Houston waits before trying again (the provider's <code>Retry-After</code> when it sends one), and how many requests or tokens its headers say are left in the current window. An exhausted quota is not retried. In the desktop app, what the selected provider last reported (requests and tokens left, and when it said it would take requests again) stays in the status bar, and the Usage view lists it for every provider, until the app quits. Nothing shows before a provider has rate limited a request.</li>
+<li><strong>Usage limits are waited out.</strong> When a provider stops a turn at a usage or rate limit that says when it resets (a plan's hourly allowance, say), Houston waits for the reset and continues the same turn then, instead of failing it. The terminal says <code>limit resets at 14:05; continuing then (Esc to cancel)</code>, and the desktop app shows the same notice in the chat. Stop (Esc in the terminal) cancels the wait. The wait follows the clock, so a computer that sleeps through the reset carries on within a minute of waking. It waits up to three times a turn and at most six hours each, and tries a fallback model first when one is set. Turn it off with <strong>Wait for usage limits to reset</strong> (Settings, Agent Behavior), <code>/config usage-limit-wait=off</code> in the terminal, or <code>&quot;usageLimitWait&quot;: false</code> in <code>settings.json</code>; it applies at once, even mid-run. Runs nobody attends (<code>houston -p</code>, an unattended editor session) never wait.</li>
+<li><strong>Quota is shown before you hit it.</strong> Providers that send rate-limit headers (the Claude API, OpenAI and compatible hosts) report what's left on every reply, not only on a refusal. The terminal's status line shows it (<code>rate 45 req · 12k tok left</code>), in yellow once under a tenth of the window or after a throttle, with the time the window refills when the provider says (<code>rate 2 req left, resets 3:42 PM</code>). A throttled retry's count and <code>Retry-After</code> stay there until a newer reply reports again, and the terminal's <code>/usage</code> ends with what every provider last reported this session.</li>
+<li><strong>A garbled tool call gets one more try.</strong> When Gemini can't parse the tool call a model wrote (<code>MALFORMED_FUNCTION_CALL</code>) and the reply is otherwise empty, Houston asks again once before treating the reply as empty. A Claude web search the API pauses partway (<code>pause_turn</code>) is resumed, up to twice.</li>
 <li><strong>Nothing half-runs.</strong> Tool calls in a discarded reply never run.</li>
 <li><strong>Real errors stop.</strong> A failure that isn't transient (a bad key, a malformed request) ends the turn instead.</li>
+</ul>
+<h2 id="behind-a-proxy">Behind a proxy</h2>
+<p>On a network where traffic must go through an HTTP proxy, Houston sends its own API requests through it: model providers, MCP servers reached over HTTP or SSE (and their sign-in endpoints), and web search APIs. It uses the <strong>Network proxy</strong> setting (Settings → Providers &amp; Models, or <code>proxyUrl</code> in <code>settings.json</code>) when set, and otherwise the <code>HTTPS_PROXY</code> and <code>HTTP_PROXY</code> environment variables (either case), in the desktop app and the terminal alike. <code>NO_PROXY</code> lists hosts that connect directly: names, <code>.domain</code> suffixes, and address ranges such as <code>10.0.0.0/8</code> (<code>NO_PROXY=*</code> turns the proxy off). Your own machine and private network always connect directly (<code>localhost</code>, <code>0.0.0.0</code>, <code>*.local</code> names, and the private address ranges), so a model server on your computer or LAN keeps working. Plain <code>http://</code> targets are forwarded through the proxy rather than tunnelled. Only <code>http://</code> and <code>https://</code> proxy URLs are supported; credentials can ride in the URL (<code>http://user:pass@proxy:8080</code>).</p>
+<p>Two things never use it: <code>web_fetch</code>, which connects straight to an address it has checked so it can't be pointed at a private network, and shell commands, which the sandbox's own network proxy governs. Houston also trusts certificates in your operating system's store, so a proxy that re-signs TLS with a company root works too. Install that root in the OS store: the installed desktop app, <code>Houston -i</code> and <code>Houston -p</code> included, ignores <code>NODE_EXTRA_CA_CERTS</code> and <code>NODE_OPTIONS</code> (the standalone CLI, which runs on your own Node, still reads them).</p>
+<h2 id="when-a-turn-fails">When a turn fails</h2>
+<p>In the desktop app, a failed turn leaves a bar above the message box that says what went wrong in plain words and offers the next step:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Cause</th><th>Next steps offered</th></tr></thead>
+<tbody>
+<tr><td>The key was rejected, or none is set</td><td>Open provider settings, Run the doctor, Retry</td></tr>
+<tr><td>Rate limited</td><td>Retry, Switch model</td></tr>
+<tr><td>Out of credit or over quota</td><td>Switch model, Open provider settings, Retry</td></tr>
+<tr><td>The provider had a server error (5xx, overloaded)</td><td>Retry, Switch model</td></tr>
+<tr><td>No network (offline, DNS, proxy)</td><td>Retry, Run the doctor</td></tr>
+<tr><td>The model isn't offered to this key</td><td>Switch model, Retry</td></tr>
+<tr><td>The conversation is too long for the model</td><td>Switch model, Retry</td></tr>
+<tr><td>The model can't call tools</td><td>Switch model, Retry</td></tr>
+</tbody>
+</table></div>
+<p>Anything else reads &quot;The last turn failed&quot; with Retry and Run the doctor. <strong>Details</strong> shows the provider's own message, which is also in the transcript. <code>/retry</code> works in both clients. The terminal prints the provider's message, the same plain-words explanation, and the commands for those steps (<code>/retry</code>, <code>/login</code> for provider settings, <code>/doctor</code>, <code>/model</code> to switch).</p>
+<h2 id="a-smaller-model-for-side-tasks">A smaller model for side tasks</h2>
+<p>Some requests Houston makes for you need far less than your chat's model: naming a chat, summarizing older turns when it compacts (on its own or with <code>/compact</code>), suggesting your next message, running a web search with the provider's own search tool, and reading a web page flagged as possible prompt injection. Each provider sends these to a cheaper sibling of the same family: Claude Haiku 5.5 on Anthropic, Bedrock, Vertex and Foundry, GPT-6 Luna on OpenAI, and Gemini 3.5 Flash-Lite on Gemini.</p>
+<ul>
+<li>It is used only when that model is in the provider's model list and costs less than the chat's model. A summary goes to it only when the conversation fits its context window.</li>
+<li>If a request on it fails, the chat's own model does it instead.</li>
+<li>Change it per provider in Settings, <em>Models</em>, <strong>Model for side tasks</strong>: pick any model in the list, or <strong>The chat's model</strong> to turn this off. In settings.json it is the provider's <code>smallModel</code> (<code>&quot;&quot;</code> for the chat's model).</li>
+<li><code>/cost</code> and the usage panel list what the summaries, web searches and web-page reads spent under the model that ran them.</li>
 </ul>
 <h2 id="fallback-models">Fallback models</h2>
 <p>Name backup models for Houston to try when your selected model can't serve a turn:</p>
@@ -170,7 +217,13 @@
 <li>the conversation no longer fits the model's context window, even after compacting</li>
 <li>the provider doesn't serve the model</li>
 </ul>
-<p>Set them as an ordered list in settings.json:</p>
+<p>Edit the list in Settings &gt; Providers &amp; Models &gt; <strong>Fallback models</strong> (add a ready model, move one up or down, remove one), or in the terminal:</p>
+<ul>
+<li><code>/model fallback</code> lists them, numbered, marking any a run would skip</li>
+<li><code>/model fallback add &lt;model&gt;</code> adds one at the end (a model id, <code>provider/model</code>, or a provider for its default model). A model id may contain a slash, as aggregators' ids do (<code>deepseek/deepseek-r1</code>). When the part before the slash isn't a provider you have set up, or that provider doesn't list the rest, <code>/model</code> and the other commands that take a model match the whole id against the providers' model lists</li>
+<li><code>/model fallback remove &lt;n&gt;</code>, <code>up &lt;n&gt;</code>, <code>down &lt;n&gt;</code> remove or move one</li>
+</ul>
+<p>Both write the same ordered list in settings.json:</p>
 <pre><code class="language-json">&quot;fallbackModels&quot;: [
   { &quot;providerId&quot;: &quot;openai&quot;, &quot;model&quot;: &quot;gpt-5&quot; },
   { &quot;providerId&quot;: &quot;ollama&quot;, &quot;model&quot;: &quot;qwen2.5-coder&quot; }
@@ -182,12 +235,19 @@
 <li>A request that failed for its own reasons (a bad key, a malformed request) isn't retried on another model, since it would fail there too.</li>
 </ul>
 <p>Leave the list unset to have a failing model simply end the turn.</p>
+<h2 id="web-search-without-a-search-key">Web search without a search key</h2>
+<p>The <code>web_search</code> tool uses the search provider picked in Settings → <em>Tools</em> → <em>Web search</em> (Tavily, Brave Search or Exa) when its API key is set. With no key, it falls back to the model provider's own web search where the provider offers one:</p>
+<ul>
+<li><strong>Claude API</strong> (the Anthropic provider without a custom base URL).</li>
+<li><strong>OpenAI</strong> (the built-in OpenAI provider without a base URL on another host, whether set in Settings or by <code>OPENAI_BASE_URL</code>; <code>https://api.openai.com/v1</code> still counts as OpenAI).</li>
+</ul>
+<p>The search runs as a short extra request on the provider's model for side tasks (see <em>A smaller model for side tasks</em>), or on the chat's current model when there is none or it fails, so it is billed to the model key you already set: the provider's per-search fee plus the tokens of the results. Each call runs one search. Its tokens count toward the chat's usage and cost display and toward a cost limit (<code>--max-cost</code>), along with the per-search fee (about $0.01 a search on both, an estimate like the token prices). Other providers (Gemini, Bedrock, Vertex, Azure, Foundry, Ollama and other compatible servers) still need a search key. A search key, once set, is always used first. Approvals and the untrusted-content fence work the same either way.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/clients"><span>Previous</span>Clients (where Houston runs)</a><a class="docs-next" href="/docs/settings-and-keys"><span>Next</span>Settings and keys</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -195,6 +255,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models" aria-current="page">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -229,13 +290,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -248,6 +312,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

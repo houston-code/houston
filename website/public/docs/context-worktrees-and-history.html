@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Context, worktrees, and history | Houston docs</title>
   <meta name="description" content="When a conversation grows too large, Houston keeps it inside the model's context window:" />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/context-worktrees-and-history" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "When a conversation grows too large, Houston keeps it inside the model's context window:",
   "url": "https://houstoncode.ai/docs/context-worktrees-and-history",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -100,15 +100,20 @@
 <h2 id="compaction">Compaction</h2>
 <p>When a conversation grows too large, Houston keeps it inside the model's context window:</p>
 <ol>
-<li><p>it first trims large tool output the agent has moved past (the agent can re-read anything it still needs)</p></li>
+<li><p>it first trims large tool output the agent has moved past (the agent can re-read anything it still needs). On a large-window model this starts well before the window is nearly full, at about 160k tokens.</p></li>
 <li><p>then it summarizes the older part of the conversation, including the earlier steps of one long request</p></li>
 </ol>
 <ul>
 <li><strong>Your current request is always kept word for word.</strong></li>
-<li><strong>Sized to the model.</strong> The threshold is set automatically from the selected model's context window: a large-window model compacts later, a small local model sooner.</li>
+<li><strong>Key facts are kept beside the summary:</strong> your original request, each message you sent after it (shortened if long), the task list, the files in play, and, as they stood when it last compacted, the git branch, the shell's folder, and the background shells still running.</li>
+<li><strong>Sized to the model.</strong> The threshold is set automatically from the selected model's context window: a large-window model compacts later, a small local model sooner. When a model bills long prompts at a higher rate past some size, compaction keeps the conversation under that size, and <code>/context</code> says where the conversation stands against it. Your own limit in Settings governs both trimming and summarizing.</li>
 <li><strong>Built up, not redone.</strong> The summary is saved with the conversation, so later turns extend it instead of re-summarizing from scratch.</li>
+<li><strong>Summarized as the model saw it.</strong> Output already trimmed in step 1 goes to the summarizer trimmed too, and a long stretch is summarized in pieces sized to the model, so the summary request itself never outgrows the window.</li>
+<li><strong>A failed summary is reported.</strong> If summarizing fails, a notice says why and the turn carries on. Houston tries again once the conversation has grown, not on every step; a request the model refuses as too long still triggers a summary right away.</li>
 <li><strong>Nothing disappears on screen.</strong> The full transcript stays visible; only what's sent to the model is compacted.</li>
-<li><strong>Settings:</strong> set a fixed token threshold, or turn compaction off, in Settings, <em>Agent Behavior</em>, <em>Context window</em>.</li>
+<li><strong>Settings:</strong> in Settings, <em>Agent Behavior</em>, <em>Context window</em>, choose Automatic, a share of the context window (for example 50%), a token count, or Off. Your own limit can only make compaction start sooner: it never goes past 80% of the window or above a long-context price tier, which still apply as a ceiling. <code>/context</code> shows where compaction will start and whether your setting or the automatic sizing set it.</li>
+<li><strong><code>/compact</code> on demand.</strong> It shows progress (including when it retries a slow or overloaded model) and can be cancelled: <strong>Cancel</strong> in the desktop app, <strong>Esc</strong> or <strong>Ctrl-C</strong> in the terminal. A long chat is summarized in parts, and it gives up if one part takes more than 3 minutes. It continues from the summary Houston already keeps for the chat when that still applies (not when you give it a focus). A cancelled or failed compaction changes nothing, and it never overwrites the chat if a turn started or a new message arrived while it was summarizing; run it again instead.</li>
+<li><strong>Steer what it keeps.</strong> Text after the command tells the summarizer what to keep in full detail: <code>/compact keep the database migration decisions</code>. The summary still carries the goal, the current state, and the next steps. It works the same in the desktop app, the terminal, and an editor over ACP; the focus is capped at 2,000 characters.</li>
 </ul>
 <h2 id="tools-loaded-on-demand">Tools loaded on demand</h2>
 <p>Every tool definition sent to the model costs context on every request, so Houston preloads only the tools a coding task uses all the time:</p>
@@ -126,30 +131,33 @@
 <h2 id="worktrees">Worktrees</h2>
 <p>In a git repo, a new chat runs in a fresh, isolated worktree on its own branch under <code>.houston/worktrees/</code> by default, so the agent's edits never touch your current checkout.</p>
 <ul>
-<li>Untick <strong>New worktree</strong> to work in the repo directly.</li>
+<li>Untick <strong>New worktree</strong> to work in the repo directly. The app remembers the choice, so the next new chat starts the same way; change it any time per chat, or under Settings &gt; Workspace &gt; <strong>New chats in a git repository</strong>. Until you choose, a line under the controls explains what a worktree does.</li>
 <li>In a repo whose current branch has no commits yet (a fresh <code>git init</code>), the toggle starts off. A worktree can only branch from a branch that has commits, and isn't offered when no branch has any.</li>
+<li><strong>Archiving a chat removes its worktree</strong> when that loses nothing: no uncommitted or untracked changes, and its branch is merged (into your main checkout, or into origin's default branch as of the last fetch). The merged branch is deleted too. The chat keeps its messages and moves to the repo root, so unarchiving it works as before. A worktree is left alone when it has changes or unmerged commits, when another chat (a fork) still uses it, or while the chat has a run or background shells going.</li>
 </ul>
 <h2 id="conversations">Conversations</h2>
 <ul>
 <li>Saved per project folder.</li>
 <li>Searchable, and you can fork them. A fork starts its own cost at zero: what the original spent stays with the original, so usage totals don't count it twice.</li>
-<li><strong>Export</strong> as JSON or self-contained HTML, and <strong>import</strong> from either. An HTML export from an older version brings back only the chat text.</li>
+<li><strong>Fork from here</strong> forks from one message instead of the whole chat. On a reply (its hover button), the new chat holds the conversation up to and including that reply. On one of your messages (in its rewind menu), the new chat holds what came before it, with that message waiting in the box to send or change. Both are also in the message's right-click menu. The original is untouched.</li>
+<li><strong>Export</strong> as JSON, self-contained HTML, or Markdown (the same Markdown as the terminal's <code>/export</code>), and <strong>import</strong> from JSON or HTML. An HTML export from an older version brings back only the chat text.</li>
 <li><strong>The File menu</strong> starts a new chat (⌘N), a new chat in another folder (⇧⌘N), or one in a recent folder (<strong>Open Recent</strong>), starts a fresh side chat for the open chat (<strong>New Side Chat</strong>), and imports or exports chats.</li>
 </ul>
 <h2 id="undoing-a-turn-s-file-changes">Undoing a turn's file changes</h2>
 <p>Before the agent edits a file, Houston snapshots it, so the latest turn's changes can be reverted with one click (and re-applied after a revert).</p>
 <ul>
 <li><strong>Covers every file-editing tool,</strong> including multi-file patches (adds, updates, deletes, and moves) and edits made by a writable subagent the turn dispatched.</li>
-<li><strong>Survives restarts.</strong> Checkpoints are kept on disk in your Houston profile, for the most recent 200 turns.</li>
+<li><strong>Survives restarts.</strong> Checkpoints are kept on disk in your Houston profile, for the most recent 200 turns, up to 512 MB in all; the oldest go first. Each chat's latest turn is always kept.</li>
+<li><strong>Large files are skipped.</strong> A file over 5 MB isn't snapshotted, and neither is a file that would take one turn's snapshots past about 32 MB of text, so reverting that turn leaves those files as they are.</li>
 <li><strong>Shell side effects aren't covered.</strong> Revert only restores files the editing tools touched.</li>
 </ul>
 <p>To go back further than the last turn, see <a href="/docs/rewinding-to-an-earlier-message">&quot;Rewinding to an earlier message&quot;</a>.</p>
         </div>
-        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/project-rules"><span>Previous</span>Project rules</a><a class="docs-next" href="/docs/spawn-separate-sessions"><span>Next</span>Spawn separate sessions</a></nav>
+        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/project-rules"><span>Previous</span>Project rules</a><a class="docs-next" href="/docs/background-work-wakes-the-chat"><span>Next</span>Background work wakes the chat</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -157,6 +165,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -191,13 +200,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history" aria-current="page">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -210,6 +222,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

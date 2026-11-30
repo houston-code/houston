@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Slash commands | Houston docs</title>
   <meta name="description" content="Type / in the composer for the command menu." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/slash-commands" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Type / in the composer for the command menu.",
   "url": "https://houstoncode.ai/docs/slash-commands",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -95,62 +95,154 @@
           </ul>
         </nav>
         <div class="prose">
-<p>Type <code>/</code> in the composer for the command menu. In the terminal it appears under what you're typing, filters as you go, and lists what each command does, including any this project defines in <code>.houston/commands</code>.</p>
-<p>Both clients accept the same names, so a command learned in one works in the other.</p>
+<p>Type <code>/</code> in the composer for the command menu. In the terminal it appears under what you're typing, filters as you go, and lists what each command does, including any this project defines in <code>.houston/commands</code> and its skills. In the terminal, <code>/</code> also completes mid-message, after a space (Tab fills in the name); a command still runs only when the message starts with it.</p>
+<p>In the desktop app, a bare <code>/</code> lists every command under headings (Chat, Modes, Review and undo, Extend, Setup, then your own commands, then Skills, then MCP prompts). Typing more finds commands by any part of the name, an alias, a word of the description, or the letters in order: <code>/wind</code> finds <code>/rewind</code>, <code>/think</code> finds <code>/reasoning</code>, <code>/sandbox</code> finds <code>/doctor</code>. Commands that take something after the name show it beside the name, such as <code>/model [name]</code>. The command palette (⌘K) lists them too; start the search with <code>/</code> to see only commands, and <code>/help</code> opens it that way.</p>
+<p>Both clients accept the same names, so a command learned in one works in the other. Names are case-insensitive: <code>/NEW</code> is <code>/new</code>.</p>
 <h2 id="built-in-commands">Built-in commands</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Command</th><th>Does</th></tr></thead>
 <tbody>
 <tr><td><code>/new</code> (or <code>/clear</code>)</td><td>start a fresh conversation</td></tr>
-<tr><td><code>/compact</code></td><td>summarize older turns now to free up context</td></tr>
+<tr><td><code>/compact [focus]</code></td><td>summarize older turns now to free up context; text after it says what the summary keeps in detail</td></tr>
 <tr><td><code>/retry</code></td><td>run your last message again after a turn that failed</td></tr>
 <tr><td><code>/plan</code>, <code>/ask</code>, <code>/auto</code>, <code>/full</code></td><td>switch the approval mode: plan, ask every time, auto-approve edits, full auto</td></tr>
 <tr><td><code>/approval</code></td><td>show the current approval mode</td></tr>
-<tr><td><code>/review</code></td><td>run an adversarial review of your uncommitted changes and fix what it confirms</td></tr>
+<tr><td><code>/review [base-branch | pr# | path]</code></td><td>run an adversarial review of your uncommitted changes and fix what it confirms; or of everything since this branch split from a base branch (<code>/review main</code>), a pull request (<code>/review #12</code>), or only some paths (<code>/review src/</code>)</td></tr>
+<tr><td><code>/loop [interval] &lt;prompt&gt;</code></td><td>run a prompt on a schedule in this chat's folder (<code>/loop 10m check CI</code>)</td></tr>
+<tr><td><code>/init</code></td><td>write or improve <code>AGENTS.md</code>, the project's instructions file</td></tr>
 <tr><td><code>/undo</code>, <code>/redo</code></td><td>revert the files the last turn changed, or put them back</td></tr>
-<tr><td><code>/rewind</code></td><td>go back to an earlier message: the conversation, the code, or both</td></tr>
-<tr><td><code>/changes</code> (or <code>/diff</code>)</td><td>what's different in the working tree</td></tr>
-<tr><td><code>/skills</code>, <code>/agents</code></td><td>list the workspace's skills and custom agents</td></tr>
-<tr><td><code>/help</code></td><td>list the available commands</td></tr>
+<tr><td><code>/rewind</code></td><td>go back to an earlier message: the conversation, the code, or both. <code>/rewind &lt;n&gt; [both|conversation|code]</code> goes to message n (numbered as in the list), and <code>/rewind undo</code> reverses the last rewind</td></tr>
+<tr><td><code>/changes</code> (or <code>/diff</code>)</td><td>what's different in the working tree; <code>/changes last [n]</code> shows the diff of this chat's latest edit, or the one n edits back (the terminal also takes a scope, a file, or <code>revert &lt;file&gt;</code>)</td></tr>
+<tr><td><code>/skills</code>, <code>/agents</code></td><td>list the workspace's skills and custom agents (run a skill with <code>/&lt;skill-name&gt;</code>)</td></tr>
+<tr><td><code>/help</code></td><td>list the available commands (in the desktop app, opens the command palette on them)</td></tr>
 </tbody>
 </table></div>
-<p>Also: <code>/model</code>, <code>/reasoning</code>, <code>/fork</code>, <code>/btw</code>, <code>/resume</code>, <code>/cost</code>, <code>/cwd</code>, <code>/share</code>, and <code>/doctor</code>. The exact set depends on the client.</p>
-<p><strong>Settings commands.</strong> <code>/settings</code>, <code>/login</code>, <code>/mcp</code>, <code>/hooks</code>, <code>/memory</code>, <code>/trust</code>, and <code>/theme</code> open the matching page of Settings in the desktop app. The terminal edits a safe subset in place. In the desktop app:</p>
+<p>Also: <code>/model</code>, <code>/reasoning</code>, <code>/fork</code>, <code>/btw</code>, <code>/resume</code>, <code>/cost</code>, <code>/context</code>, <code>/cwd</code>, <code>/share</code>, and <code>/doctor</code>. The exact set depends on the client.</p>
+<p><strong>Settings commands.</strong> <code>/settings</code>, <code>/login</code>, <code>/mcp</code>, <code>/hooks</code>, <code>/memory</code>, <code>/trust</code>, and <code>/theme</code> open the matching page of Settings in the desktop app. The terminal edits settings in place. In the desktop app:</p>
 <ul>
 <li><code>/settings &lt;page&gt;</code> opens that page (<code>/settings permissions</code>)</li>
 <li><code>/settings &lt;words&gt;</code> opens Settings searching for them (<code>/settings proxy</code>)</li>
+<li><code>/theme system</code>, <code>/theme dark</code> or <code>/theme light</code> switches the app theme (the terminal's palettes have their own names)</li>
+<li><code>/trust forget</code> forgets this folder's trust decision, and the banner asks again</li>
+<li><code>/memory on</code>, <code>/memory off</code> and <code>/memory folder</code> work as in the terminal; other <code>/memory</code> and <code>/mcp</code> words open the page and say so, since the numbered verbs belong to the terminal's lists</li>
+<li><code>/agent</code> alone lists the workspace's agents, as <code>/agents</code> does</li>
+</ul>
+<p>In the terminal:</p>
+<ul>
+<li><code>/settings</code> shows the settings file and every command that changes a setting from the terminal: API keys and hosts (<code>/login</code>), the model, thinking, and approval mode (<code>--default</code> for new chats too), permission rules, folder trust, MCP servers, hooks, memory, extra folders, and the terminal's own theme, keys, and notifications.</li>
+<li><code>/settings &lt;page&gt;</code> names the commands that cover one of the desktop's pages, and says what on it only the desktop app edits (<code>/settings permissions</code>, <code>/settings keys</code>).</li>
+<li><code>/settings get</code> lists the settings the terminal can change, with their values; <code>/settings get &lt;key&gt;</code> says what one takes (for <code>verifyCommand</code>, also the command this project suggests).</li>
+<li><code>/settings set &lt;key&gt; &lt;value&gt;</code> changes one, checked against the same bounds as the desktop field, and <code>/settings unset &lt;key&gt;</code> puts it back to the default. The keys: Agent Behavior (<code>maxIterations</code>, <code>autoExtendTurns</code>, <code>maxIterationsCeiling</code>, <code>costCeilingUsd</code>, <code>maxCostUsd</code>, <code>compactionThreshold</code> as <code>auto</code>, <code>off</code>, <code>70%</code> or a token count, <code>shellOutputMaxBytes</code>, <code>subagentHistoryMb</code>, <code>stallDetection</code>, <code>doneEvidenceNote</code>, <code>verifyOnStop</code>, <code>verifyCommand</code>, <code>reasoningSummary</code>, <code>verbosity</code>, <code>suggestNextPrompt</code>, <code>systemPromptExtra</code>), <code>proxyUrl</code>, <code>searchProvider</code>, <code>lspEnabled</code>, <code>formatOnSave</code>, <code>diagnosticsOnSave</code>, <code>desktopNotifications</code>, <code>appBadge</code>, <code>backgroundWake</code>, and <code>webReads</code>. Anything else (rules, hooks, providers, egress) is refused.</li>
+<li><code>/settings add additionalRoots &lt;path&gt;</code> and <code>/settings remove additionalRoots &lt;path|n&gt;</code> change the folders the agent may use in every session.</li>
+<li><code>/settings search-key [provider]</code> takes a web search provider's API key, hidden, as <code>/login</code> takes a model provider's. Keys are never set with <code>/settings set</code>.</li>
+<li><code>/settings export &lt;path&gt;</code> and <code>/settings import &lt;path&gt;</code> move your preferences as the desktop's Export and Import do (the same file format, and the same summary before an import, which asks first); <code>/settings reset</code> resets them, after asking.</li>
 </ul>
 <p><strong>Desktop panels.</strong> In the desktop app each command opens its own panel for the job: <code>/changes</code> the Changes panel, <code>/model</code> the model picker, <code>/btw</code> the side chat.</p>
-<p><strong>Terminal-only commands.</strong> <code>/vim</code>, <code>/verbose</code>, <code>/output</code>, <code>/spawned</code>, <code>/proposals</code>, <code>/image</code>, and <code>/exit</code>. Typed in the desktop app, they tell you where the app does the same thing instead of being sent to the model.</p>
+<p><strong>Terminal-only commands.</strong> <code>/config</code>, <code>/status</code>, <code>/feedback</code>, <code>/add-dir</code>, <code>/cd</code>, <code>/vim</code>, <code>/keybindings</code>, <code>/notify</code>, <code>/statusline</code>, <code>/screen-reader</code>, <code>/reduce-motion</code>, <code>/verbose</code>, <code>/focus</code>, <code>/output</code>, <code>/copy</code>, <code>/thoughts</code>, <code>/transcript</code>, <code>/todos</code>, <code>/spawned</code>, <code>/tasks</code>, <code>/queue</code>, <code>/proposals</code>, <code>/image</code>, <code>/rename</code>, <code>/export</code>, <code>/import</code>, <code>/delete</code>, <code>/open-in-app</code>, <code>/permissions</code>, <code>/schedule</code>, <code>/scorecard</code>, and <code>/exit</code>. Typed in the desktop app, they tell you where the app does the same thing instead of being sent to the model.</p>
+<p><strong>Terminal sessions.</strong></p>
+<ul>
+<li>A terminal chat gets a model-written title after its first message, as in the desktop app, unless you named it (<code>/rename</code>, <code>--name</code>).</li>
+<li><code>/rename &lt;title&gt;</code> gives the chat a title (the desktop sidebar shows it too).</li>
+<li><code>/export [md|json|html] [path]</code> writes the chat to a file in the working folder: Markdown by default (your messages, the replies with the reasoning before them folded, each tool call, and tool output cut to 40 lines), JSON with every message as saved, or the desktop app's self-contained HTML page. Without a path it is named after the chat and the time. It never overwrites a file. Secrets are masked by default, the same way tool output is (<code>--no-redact</code> keeps them). <code>--copy</code> puts the export on the clipboard instead (with a path too, it does both), <code>--no-reasoning</code> leaves the model's reasoning out, and <code>--no-tools</code> leaves the tool calls and their output out (Markdown and JSON; the HTML page always has both): <code>/export --copy --no-tools</code>.</li>
+<li><code>/import &lt;file&gt;</code> opens a chat exported as JSON or HTML (from the desktop app or <code>/export</code>) as a new chat in this folder, whatever folder the file names, and carries on in it. Files over 50 MB are refused.</li>
+<li><code>/delete</code> deletes the chat after asking, then starts a new one. Like the desktop app's delete, it stops the chat's run and background shells. When the chat has its own git worktree you choose: <code>k</code> deletes the chat and keeps the worktree, <code>r</code> also removes it (uncommitted or unmerged work is kept, and so are commits made on a detached HEAD); anything else cancels. A worktree with no changes and no unmerged commits goes with the chat, and one another chat still uses always stays.</li>
+<li><code>/permissions</code> lists every rule that applies, in the order they are checked: the administrator's policy and this project's guardrails (read-only, labeled), then your own rules, numbered, each with when it was added and last used and the same warnings Settings shows (a rule that can never apply, or one that approves everything), then the project's allow rules and whether its trust lets them apply. <code>/permissions remove &lt;n&gt;</code> deletes one of yours. <code>/permissions add allow|ask|deny &lt;tool&gt; &lt;pattern&gt; [--exact]</code> adds one at the end of your list, checked the same way the rules editor checks it; an allow that approves every call asks first. Rules in a project's <code>.houston/settings.json</code> are edited in that file. Under the rules it lists the calls you denied at an approval prompt this session (the last 20, newest first, with any reason you gave); <code>/permissions allow &lt;n&gt;</code> saves for one the allow rule &quot;Always allow&quot; would have saved. Under the rules it shows whether web reads ask first, the extra folders, and the sandbox egress mode with its added and denied domains (egress is edited in the desktop app). After &quot;Always allow&quot; or &quot;Always deny&quot; at a prompt, the terminal prints the rule it saved (a shell command may be saved as a shorter prefix), with its number and the <code>/permissions remove &lt;n&gt;</code> that takes it back.</li>
+<li><code>/resume [search]</code> (or <code>/sessions</code>) opens a picker of this folder's saved chats, newest first, marked unread or failed as in the desktop sidebar. Under the list it previews the highlighted chat: its title, when it was last updated, how many messages it has, the first thing you asked, and the start of the last reply. In the picker:
+<ul>
+<li>type to filter by title and content (Backspace edits, Esc clears the filter, then cancels); a search given with the command starts the filter</li>
+<li>Enter opens the highlighted chat, and 1-9 open that row (so digits don't go into the filter)</li>
+<li>Ctrl-R renames the chat (type the title, Enter saves)</li>
+<li>Ctrl-D deletes it after a y/N question (letters always go into the filter); deleting the chat you're in says so first, and you carry on in a new chat. A worktree that holds work is kept (use <code>/delete</code> inside the chat to remove it), and so is the worktree the session itself runs in, by the picker and by <code>/delete</code></li>
+<li>Ctrl-P pins or unpins the chat and Ctrl-E archives it, as in the desktop sidebar; archived chats are left out of the list (and of <code>--continue</code>), and the app's Archived section has them</li>
+<li>Ctrl-A switches between this folder and all folders; all folders shows each chat's folder. A chat from another folder (a worktree chat among them) runs in its own folder, so picking one prints the command that opens it there instead Off a terminal that can't show the picker, it prints a numbered list to answer by number.</li>
+</ul></li>
+<li>Resuming a chat (<code>/resume</code>, <code>--continue</code>, <code>--resume &lt;id&gt;</code>) replays its last three exchanges, so you can see where you left off, and says how its last turn ended when it didn't finish (an error, a Stop, or a limit it hit). An earlier run in those exchanges that ended short shows its notice under its own exchange, as the desktop shows it under its message.</li>
+<li>Leaving prints the <code>houston --resume &lt;id&gt;</code> command that reopens the chat. When the session ran somewhere other than where you started it (a worktree, or a resumed chat's own folder), the command names that folder with <code>-C</code>.</li>
+<li>A reopened chat runs on its own model. When that model is no longer set up, it moves to another model of the same provider (or keeps the session's) and says so, as the desktop app does.</li>
+<li><code>/fork</code> copies the chat and carries on in the copy. <code>/fork &lt;n&gt;</code> forks from before message n (numbered as in <code>/rewind</code>): the copy holds what came before it, and the message is back in the prompt to change or send. The desktop app takes <code>/fork &lt;n&gt;</code> too.</li>
+<li><code>/open-in-app</code> opens this chat in the Houston desktop app.</li>
+</ul>
+<p><strong>Terminal settings (/config).</strong> <code>/config</code> opens a list of the settings the terminal understands, each with its value: <code>theme</code>, <code>vim</code>, <code>verbose</code>, <code>focus</code>, <code>thoughts</code>, <code>notify</code>, <code>turn-clock</code>, <code>progress</code>, <code>reduce-motion</code>, <code>screen-reader</code>, the defaults new chats start with (<code>model</code>, <code>effort</code>, <code>approval</code>), <code>desktop-notifications</code>, <code>background-wake</code>, <code>memory</code>, and <code>usage-limit-wait</code> (whether a turn stopped at a usage limit waits for the reset and continues). Enter changes the highlighted one to its next value (for <code>model</code>, it opens the model list) and saves it; Esc closes the list. From the prompt:</p>
+<ul>
+<li><code>/config &lt;key&gt;</code> shows one setting, what it does, and the values it takes</li>
+<li><code>/config &lt;key&gt;=&lt;value&gt;</code> (or <code>/config &lt;key&gt; &lt;value&gt;</code>) sets it; an unknown key or value says so and changes nothing (<code>on</code>/<code>off</code> also take <code>true</code>/<code>false</code> and <code>yes</code>/<code>no</code>)</li>
+<li><code>/config --help</code> lists every key with its value now</li>
+</ul>
+<p>A value set here works exactly as its own command would (<code>/config theme=light</code> is <code>/theme light</code>) and is saved to the same settings file the desktop app reads. The defaults (<code>model</code>, <code>effort</code>, <code>approval</code>) apply to new chats and the next launch; <code>/model</code>, <code>/reasoning</code> and <code>/approval</code> change the chat you're in. API keys are never listed or set here; <code>/login</code> handles them. <code>/settings</code> still prints the settings summary.</p>
+<p><strong>Session status (/status).</strong> <code>/status</code> shows on one screen: the Houston version and how it was installed, the model and thinking effort, the approval mode, the shell sandbox and whether it confines, whether this chat's shell commands can reach the network (and how many hosts you allowed this chat), whether a turn waits out a usage limit, how many MCP servers are connected or failed, the settings in effect (your settings file, this folder's <code>.houston/settings.json</code> and whether it is trusted, and an administrator's managed policy if one is installed), and what this session has cost so far. Each item is a plain <code>label: value</code> line, so it reads the same in screen-reader mode.</p>
+<p><strong>Reporting an issue (/feedback).</strong> <code>/feedback</code> (or <code>/bug</code>) is the desktop app's Help &gt; Report an Issue. It first shows exactly the text the new issue starts with: your Houston version, platform, Node version, and a summary of the <code>/doctor</code> checks, with no logs, file paths, or keys (server and provider names you chose are counted, not named, and the secret redacter runs over it). Then you choose: open the new-issue page in your browser with that text filled in, print its link, or cancel. Nothing is sent until you submit the issue on GitHub. To share the chat too, <code>/export</code> it, read the file over, and attach it yourself. It also says where the log file is, to attach if it helps (read it first: it can name your folders); the path is never put in the report.</p>
 <h2 id="terminal-themes">Terminal themes</h2>
-<p><code>/theme</code> lists the terminal's palettes, and <code>/theme &lt;name&gt;</code> switches. Your choice is remembered.</p>
+<p><code>/theme</code> lists the terminal's palettes, and <code>/theme &lt;name&gt;</code> switches. Your choice is remembered. Until you pick one, Houston asks the terminal for its background color when it starts (or reads <code>COLORFGBG</code>) and uses <code>light</code> on a light background; a terminal that doesn't answer gets <code>default</code>.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Theme</th><th>For</th></tr></thead>
 <tbody>
 <tr><td><code>dark</code></td><td>bright foregrounds for a dark background</td></tr>
-<tr><td><code>light</code></td><td>readable on white (which a dark theme's bright yellow isn't)</td></tr>
-<tr><td><code>colorblind</code></td><td>maps a diff's red and green to orange and blue, for the most common form of color blindness</td></tr>
+<tr><td><code>light</code></td><td>readable on white: darker yellow and teal instead of colors that wash out</td></tr>
+<tr><td><code>colorblind</code></td><td>maps a diff's red and green to orange and blue, for the most common forms of color blindness (deuteranopia and protanopia), on a dark background (<code>colorblind-dark</code> also names it)</td></tr>
+<tr><td><code>colorblind-light</code></td><td>the same mapping in darker shades for a light background</td></tr>
+<tr><td><code>ansi16</code></td><td>only the 16 colors your terminal's palette defines, with dim text in bright black</td></tr>
 <tr><td><code>mono</code></td><td>no color at all</td></tr>
 <tr><td><code>default</code></td><td>the default palette</td></tr>
 </tbody>
 </table></div>
+<p><strong>Your own themes.</strong> Each <code>~/.houston/themes/&lt;name&gt;.json</code> adds a theme called <code>&lt;name&gt;</code>: a built-in base plus the colors you change. <code>/theme</code> lists them after the built-ins, and says why it skipped a file it couldn't use.</p>
+<pre><code class="language-json">{ &quot;base&quot;: &quot;dark&quot;, &quot;colors&quot;: { &quot;green&quot;: &quot;#56b4e9&quot;, &quot;red&quot;: 208, &quot;dim&quot;: &quot;bright-black&quot; } }</code></pre>
+<ul>
+<li><strong>Keys:</strong> <code>red</code>, <code>green</code>, <code>yellow</code>, <code>blue</code>, <code>magenta</code>, <code>cyan</code>, <code>dim</code> and <code>bold</code>.</li>
+<li><strong>Values:</strong> a color name (<code>red</code>, <code>bright-blue</code>, <code>gray</code>, <code>default</code>), a 256-color number from 0 to 255, a <code>#rrggbb</code> hex color, or <code>none</code> for no color.</li>
+<li>A file can't reuse a built-in theme's name, and the base must be a built-in theme.</li>
+</ul>
 <h2 id="custom-commands">Custom commands</h2>
 <p>Any Markdown file at <code>.houston/commands/&lt;name&gt;.md</code> becomes a <code>/name</code> command.</p>
 <ul>
 <li><strong>Where:</strong> in the project, or in <code>~/.houston/commands</code> for a command you want everywhere. A project's command wins if both define the same name.</li>
+<li><strong>Namespaces:</strong> a subfolder groups commands: <code>.houston/commands/git/commit.md</code> is <code>/git:commit</code>, and folders nest up to three levels (<code>a/b/c.md</code> is <code>/a:b:c</code>). The menus show the full name. A built-in command wins a name clash, then a custom command, then a skill. The exceptions are <code>/commit</code>, <code>/push</code>, <code>/ship</code>, and <code>/pr</code>: your own command of that name runs in place of the built-in.</li>
 <li><strong>Arguments:</strong> the file body is a prompt template. <code>$ARGUMENTS</code> is replaced with everything typed after the command name, and <code>$1</code>, <code>$2</code>, … with the individual words. So <code>/deploy staging v2</code> can fill a template that says <code>deploy $1 at version $2</code>. With no placeholder at all, the arguments are appended.</li>
 <li><strong>Description:</strong> optional frontmatter sets it. Without it, the first line is used (so existing commands keep working).</li>
+<li><strong>Running one:</strong> in the desktop app, <code>/name</code> fills the message box with the expanded prompt, for you to read, change, and send. In the terminal it runs at once. A command with frontmatter options (below) or dynamic context runs at once in both.</li>
+<li><strong>Names:</strong> a command named like a built-in in either client (<code>/vim</code>, <code>/usage</code>) or one of their second names (<code>/diff</code>, <code>/q</code>) is ignored in both, so a name always means the same command in the desktop app and the terminal. <code>/commit</code>, <code>/push</code>, <code>/ship</code>, and <code>/pr</code> are the exceptions above.</li>
 </ul>
 <pre><code class="language-markdown">---
 description: Ship the branch to staging
+argument-hint: &lt;environment&gt; [version]
+model: claude-haiku-5-5
+effort: low
+allowed-tools: run_shell(git status*), run_shell(git log*), read_file
 ---
 Deploy the current branch and report what happened.</code></pre>
+<h3 id="frontmatter-options">Frontmatter options</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>description</code></td><td>what the command does, shown in the menus</td></tr>
+<tr><td><code>argument-hint</code></td><td>what may follow the name, shown beside it in the menus (like <code>/model [name]</code>)</td></tr>
+<tr><td><code>model</code></td><td>the model this one turn runs on: <code>provider/model</code>, a model id, or a provider (its default model). The chat keeps its own model; one that isn't set up, or has no API key, is skipped with a note</td></tr>
+<tr><td><code>effort</code></td><td>the thinking effort for this one turn: <code>off</code>, <code>low</code>, <code>medium</code>, <code>high</code> or <code>xhigh</code></td></tr>
+<tr><td><code>agent</code></td><td>hand the expanded prompt to that <code>.houston/agents</code> subagent, the same as <code>/agent &lt;name&gt; &lt;prompt&gt;</code></td></tr>
+<tr><td><code>allowed-tools</code></td><td>tools pre-approved for this one turn, comma-separated, in permission-rule syntax: a tool name (<code>read_file</code>) or a tool with a pattern (<code>run_shell(npm test*)</code>). They rank below every saved rule, so your own deny and ask rules still win, and the checks that ask in every mode (credential files, commands that discard work) still ask</td></tr>
+</tbody>
+</table></div>
+<p>When a command sets any of these, a dim line says what applies to the turn. In the desktop app such a command runs straight away rather than filling the message box, and waits for a running turn to end.</p>
+<h3 id="dynamic-context">Dynamic context</h3>
+<p>A template can pull facts in when the command runs, so the model starts with them instead of going to get them:</p>
+<ul>
+<li><code>@path</code> becomes that file's contents (fenced, with its name), and <code>@path#20-45</code> (or <code>#20</code>) just those lines, under a header naming the range. It must be inside the project, through symlinks too, the same as for <code>read_file</code>. A file over 50 KB is cut with a marker saying so; a binary file stops the command. Only a word that starts with <code>@</code> and holds a <code>/</code> or a <code>.</code> counts, and one that names no file (<code>npm i @types/node</code>) stays as written. A credential file (such as <code>.env</code>) asks first, every time.</li>
+<li><code>!`command`</code> becomes what the command prints. It runs in your own shell from the project folder, as a <code>!</code> line in the message box does, for up to 30 seconds, keeping up to 32 KB of output.</li>
+</ul>
+<pre><code class="language-markdown">---
+description: Review what changed
+---
+Review these changes for bugs: !`git diff --stat`
+The style guide is @docs/STYLE.md.</code></pre>
+<p>Before a project command's shell commands run, Houston shows them exactly and asks (a y/N prompt in the terminal, a dialog in the desktop app). It doesn't ask for your own commands in <code>~/.houston/commands</code>, or in a folder you trusted. In an editor over ACP there's no way to ask, so a project command with shell context runs only in a trusted folder, and one that reads a credential file doesn't run there at all.</p>
+<p>The words you type after the command are filled in after the context and never go into a shell command. If you say no, a command fails or times out, or a file can't be read, nothing is sent and a message says why: the model never gets a half-filled prompt.</p>
+<p><strong>Trust:</strong> a project's commands come from the repository. In a folder you haven't trusted (see Trusted folders), Houston ignores a project command's <code>allowed-tools</code> and says so; its <code>model</code>, <code>effort</code> and <code>agent</code> still apply, since every tool call still goes through your rules and the approval policy. Trusting the folder covers its commands' <code>allowed-tools</code> and shell context, and a change to either asks again. Commands in <code>~/.houston/commands</code> are yours and apply in full.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/the-terminal-composer"><span>Previous</span>The terminal composer</a><a class="docs-next" href="/docs/typing-while-it-works"><span>Next</span>Typing while it works (steering)</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -158,6 +250,7 @@ Deploy the current branch and report what happened.</code></pre>
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -192,13 +285,16 @@ Deploy the current branch and report what happened.</code></pre>
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -211,6 +307,7 @@ Deploy the current branch and report what happened.</code></pre>
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

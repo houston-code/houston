@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>How long a turn runs | Houston docs</title>
   <meta name="description" content="A turn has a step budget: 40 by default, where each model reply is one step. Near the end, the agent is told to wrap up." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/how-long-a-turn-runs" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A turn has a step budget: 40 by default, where each model reply is one step. Near the end, the agent is told to wrap up.",
   "url": "https://houstoncode.ai/docs/how-long-a-turn-runs",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -90,6 +90,8 @@
           <h2 id="toc-how-long-a-turn-runs">On this page</h2>
           <ul>
             <li><a href="#productive-turns-keep-going">Productive turns keep going</a></li>
+            <li><a href="#getting-caught-in-a-loop">Getting caught in a loop</a></li>
+            <li><a href="#watching-a-running-turn">Watching a running turn</a></li>
             <li><a href="#long-replies">Long replies</a></li>
           </ul>
         </nav>
@@ -101,9 +103,28 @@
 <li>several edited files successfully, or</li>
 <li>most turned up something new (a file it hadn't read, a search or command it hadn't run)</li>
 </ul>
-<p>and it hasn't been caught looping. Going back over calls it already made doesn't count.</p>
+<p>and it hasn't been caught looping. Going back over calls it already made doesn't count, and neither does an edit that puts a file back to a version it already had. Putting a file back the way the turn found it (taking out a temporary debug line) isn't a revert, and neither is an edit that leaves a file unchanged.</p>
+<h2 id="getting-caught-in-a-loop">Getting caught in a loop</h2>
+<p>Houston watches for an agent that is going in circles:</p>
+<ul>
+<li>making the same call again and again, or re-reading the same files with nothing changed in between</li>
+<li>hitting the same error over and over, including an edit that keeps missing</li>
+<li>rerunning a command (a test suite, a build) that keeps failing the same way while it tweaks things in between</li>
+<li>editing a file back and forth between the same versions (returning it to how the turn found it doesn't count)</li>
+</ul>
+<p>The first time, it tells the agent to change approach. If the loop continues, the turn ends: the agent gets one last step with tools off to tell you what it tried and what keeps going wrong, and the transcript notes that it stopped for repeating itself.</p>
+<p>Separately, an agent that has made 20 rounds of tool calls without writing anything to you or changing a file is asked to stop and give you a short update: what it has found, what it thinks is going on, and what it will check next. If something in the project keeps getting in its way (a command that fails however it's run, a repository git can't open), it's asked to say so and ask you rather than keep trying variations. This never ends the turn; the agent carries on after the update.</p>
 <p>This continues up to a <strong>hard limit</strong> (200 steps by default), so a big job such as scaffolding a new project, or a long debugging session, finishes in one go. Stopping the run works as usual at any point.</p>
 <p><strong>Settings:</strong> Settings &gt; Agent Behavior &gt; Loop control has the per-turn step count, the keep-going-while-productive switch, and the hard limit. If you had already set your own step count, it stays a hard stop until you turn the switch on.</p>
+<p><strong>Checking the work when it finishes.</strong> Loop control also has an opt-in verification command that runs when the agent stops after changing files, with a failure sent back for a bounded fix-up. Changes made through shell commands count too (a <code>sed -i</code>, a heredoc, <code>git apply</code>, a code generator): in a git repository, Houston notes the files each such command changed (see the receipt above) and also compares the working tree at the end of the turn with how it was when the turn started, so a read-only command like <code>ls</code> or <code>git log</code> doesn't trigger a check. Outside a git repository, only the agent's own file edits do. With a project open, Houston suggests one from the project's files under the field: the <code>typecheck</code> and <code>test</code> scripts in <code>package.json</code> (run with npm, pnpm, yarn, or bun by lockfile), <code>cargo test</code>, <code>go test ./...</code>, or <code>pytest</code>. <strong>Use this command</strong> fills the field; it doesn't turn verification on.</p>
+<p>With verification on and the field left empty, Houston uses the command it would suggest, but only in Full auto, where shell commands already run without asking. It says which command it is using the first time it runs one in a turn. That command gets network access only if you allowed the agent's own shell commands to use the network. It also runs only where shell commands are sandboxed: on a computer without the OS sandbox (Windows, or Linux without bubblewrap) Houston skips it and says so, unless you chose <strong>Allow for this chat</strong> on an unsandboxed command earlier in the chat. In the other modes an empty field still means nothing runs.</p>
+<p>A command you set yourself runs the project's scripts, which the agent can edit, so it gets network exactly when the agent's own shell commands do. After any verification command, Houston checks the repository's git hooks and settings the same way it does after the agent's shell commands (see &quot;Git hooks and settings&quot;), and asks you to keep or undo anything that could run programs outside the sandbox (a run with nobody to ask undoes it).</p>
+<h2 id="watching-a-running-turn">Watching a running turn</h2>
+<ul>
+<li><strong>Desktop:</strong> the status bar shows how long the turn has run and the output tokens it has produced so far (&quot;1m 5s · 2.4k tokens&quot;). The count is estimated from the text while a reply streams and replaced by the provider's own figure when each reply finishes. A tool call that takes longer than a second shows its own running time on its row.</li>
+<li><strong>Terminal:</strong> the spinner line shows the same running time and output tokens (&quot;1m 5s · 2.4k tokens&quot;), counted the same way.</li>
+<li><strong>Notices read the same everywhere.</strong> A retry (&quot;Connection issue, retrying (2/6): ...&quot;), a model fallback, a compaction, a verification result and a missing runtime are worded alike in the desktop app, the terminal, <code>houston -p</code> and editors.</li>
+</ul>
 <h2 id="long-replies">Long replies</h2>
 <p>A single reply also has an output limit.</p>
 <ul>
@@ -116,7 +137,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -124,6 +145,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -158,13 +180,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -177,6 +202,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

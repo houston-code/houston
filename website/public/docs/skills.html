@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Skills | Houston docs</title>
   <meta name="description" content="A skill is a reusable bundle of instructions the agent loads only when a task needs it." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/skills" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A skill is a reusable bundle of instructions the agent loads only when a task needs it.",
   "url": "https://houstoncode.ai/docs/skills",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -88,12 +88,32 @@
         <h1>Skills</h1>
         <div class="prose">
 <p>A skill is a reusable bundle of instructions the agent loads only when a task needs it.</p>
-<p><strong>Create one</strong> at <code>.houston/skills/&lt;name&gt;/SKILL.md</code>, with frontmatter <code>name</code> and <code>description</code>, and a body of instructions.</p>
+<p><strong>Create one</strong> at <code>.houston/skills/&lt;name&gt;/SKILL.md</code>, with frontmatter <code>name</code> and <code>description</code>, and a body of instructions. Put it in <code>~/.houston/skills/&lt;name&gt;/</code> to have it in every project.</p>
+<p><strong>The Agent Skills format.</strong> Houston also reads skills written to the open Agent Skills format (agentskills.io) from <code>.agents/skills/&lt;name&gt;/SKILL.md</code> in the project and from <code>~/.agents/skills/</code>. When two skills share a name, a project's wins over yours, and <code>.houston/skills</code> wins over <code>.agents/skills</code> in the same place. Skills in <code>.claude/skills</code> aren't read directly; import them in Settings instead.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Frontmatter</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td>up to 64 lowercase letters, digits and single hyphens, matching the folder name</td></tr>
+<tr><td><code>description</code></td><td>what the skill does and when to use it (required, up to 1024 characters)</td></tr>
+<tr><td><code>license</code></td><td>the skill's license, shown in Settings</td></tr>
+<tr><td><code>compatibility</code></td><td>what the skill needs (tools, network, a platform), up to 500 characters; shown with the instructions</td></tr>
+<tr><td><code>metadata</code></td><td>a map of extra keys and values, kept as written</td></tr>
+<tr><td><code>allowed-tools</code></td><td>space-separated tools; once the agent loads the skill, only these run for the rest of that turn</td></tr>
+<tr><td><code>paths</code></td><td>file globs (a list, or comma-separated); when the agent works on a matching file, it is told about the skill once</td></tr>
+<tr><td><code>disabled: true</code></td><td>switches it off without deleting it</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Checked against the format.</strong> A skill in <code>.agents/skills</code> whose name breaks the rules, doesn't match its folder, or has no description isn't loaded. Older skills in <code>.houston/skills</code> keep loading, and Settings &gt; Customize shows what to fix.</li>
+<li><strong><code>allowed-tools</code> only narrows.</strong> It can never give the agent a tool or a permission it doesn't already have, and with two such skills loaded a tool must be on both lists. Houston tool names work (<code>read_file</code>, <code>run_shell</code>), as do the format's generic names (<code>Read</code>, <code>Bash</code>, <code>Grep</code>) and a trailing <code>*</code> (<code>mcp__github__*</code>). A scope like <code>Bash(git:*)</code> covers the whole tool. Asking you, the task list, plan presentation and loading another skill are always allowed.</li>
+<li><strong><code>paths</code> triggers.</strong> <code>paths: [&quot;**/*.pdf&quot;, &quot;docs/*.md&quot;]</code> names the skill to the agent the first time it reads or edits a matching file in the conversation. A pattern without a <code>/</code> matches the file name in any folder.</li>
+</ul>
+<p><strong>Run one yourself</strong> with <code>/&lt;skill-name&gt;</code> in the desktop app, the terminal or an editor, followed by anything you want to add (<code>/pdf-tools split report.pdf</code>). It asks the agent to load that skill and apply it. Skills are listed under their own heading in the slash menu, after your own commands. A custom command or a built-in with the same name wins. Frontmatter <code>user-invocable: false</code> keeps a skill out of the menu; the agent can still load it.</p>
 <p><strong>How it's loaded (progressive disclosure):</strong></p>
 <ol>
 <li>The agent sees only each skill's name and description up front, which is cheap.</li>
 <li>When a task matches, it loads the full body by calling the <code>skill</code> tool.</li>
-<li>Any other files in the skill's folder (a <code>references/</code> folder, a template, a helper script) are listed at the end of the <code>skill</code> response. The agent reads or runs them with the file tools when the instructions say to, and only when a task needs them.</li>
+<li>Any other files in the skill's folder (a <code>references/</code> folder, a template, a helper script) are listed at the end of the <code>skill</code> response. The agent reads one through the <code>skill</code> tool itself (its <code>file</code> argument), and runs scripts when the instructions say to, only when a task needs them. That read works for skills in your home folder too, though they sit outside the project. It is held to the skill's own folder: no path or symlink out of it, text files up to 256 KB, and files that look like credentials are refused.</li>
 </ol>
 <p><strong>Built-in skills:</strong></p>
 <ul>
@@ -101,11 +121,11 @@
 <li><code>render-ui</code> (desktop app): what the agent follows when you ask to see how something looks or will look, using screenshots of the running app or a mockup, shown with <code>show_images</code>.</li>
 </ul>
         </div>
-        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/scheduled-runs"><span>Previous</span>Scheduled runs</a><a class="docs-next" href="/docs/custom-subagents"><span>Next</span>Custom subagents</a></nav>
+        <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/customize-page"><span>Previous</span>Customize page</a><a class="docs-next" href="/docs/custom-subagents"><span>Next</span>Custom subagents</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -113,6 +133,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -147,13 +168,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills" aria-current="page">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -166,6 +190,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

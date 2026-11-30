@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Checking your setup (/doctor) | Houston docs</title>
   <meta name="description" content="/doctor reports what Houston can see, in both the desktop app and the terminal:" />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/checking-your-setup" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "/doctor reports what Houston can see, in both the desktop app and the terminal:",
   "url": "https://houstoncode.ai/docs/checking-your-setup",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -91,21 +91,24 @@
 <ul>
 <li>the version, and whether a newer one is out</li>
 <li>Node and the platform</li>
-<li>the active model and every provider's key status</li>
+<li>the active model (in the terminal, the one this session runs on, however it was chosen) and every provider's key status</li>
 <li>whether the shell sandbox is actually enforced on this host</li>
+<li>in the terminal, how this copy was installed (npm, Homebrew, the install script, ...) and the command that upgrades it</li>
 <li>which external tools (<code>git</code>, <code>gh</code>, <code>rg</code>) are on <code>PATH</code></li>
 <li>which language servers are installed, and whether servers are off on this host</li>
 <li>each MCP server's connection state</li>
 <li>in the terminal, the terminal's size and color support</li>
+<li>in the terminal, that looking at the running app (<code>view_localhost</code>) and rendering mockups are desktop app only: a terminal session leaves those tools out</li>
 </ul>
-<p>Each row is marked healthy, worth knowing, or broken, and anything not healthy comes with what to do about it.</p>
-<p><strong>Questions it answers:</strong> &quot;is my shell really sandboxed here?&quot; and &quot;why did setting my API key change nothing?&quot; (an environment variable silently outranks a stored key, and <code>/doctor</code> names it).</p>
+<p>Each row is marked healthy, worth knowing, or broken, and anything not healthy comes with what to do about it. The fixes fit where you are: the terminal names its slash commands (<code>/login</code>, <code>/model</code>), the desktop app names its own Settings pages and the model menu.</p>
+<p><strong>From a shell:</strong> <code>houston doctor</code> prints the same report without starting a session (after connecting each switched-on MCP server, so its row says whether it really connects) and exits 1 when a check is broken, 0 otherwise. <code>houston doctor --json</code> prints it as one JSON object for a script or a bug report: <code>schemaVersion</code>, <code>version</code>, <code>ok</code>, <code>counts</code> of each status, and the <code>groups</code> of checks, each with a <code>label</code>, <code>status</code> (<code>ok</code>, <code>warn</code>, or <code>fail</code>), <code>detail</code>, and <code>fix</code> where there is one. The shape is documented in <code>docs/schemas/doctor.schema.json</code>. Keys never appear in either form, only whether each provider has one.</p>
+<p><strong>Questions it answers:</strong> &quot;is my shell really sandboxed here?&quot; and, in the terminal, &quot;why did setting my API key change nothing?&quot; (an environment variable silently outranks a stored key, and <code>/doctor</code> names it; the desktop app never reads keys from the environment, so it doesn't warn about them).</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/what-a-session-cost"><span>Previous</span>What a session cost (/cost)</a><a class="docs-next" href="/docs/version-and-updates"><span>Next</span>Version and updates</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -113,6 +116,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -147,13 +151,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -166,6 +173,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup" aria-current="page">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

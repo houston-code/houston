@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Undoing a turn, and seeing what changed | Houston docs</title>
-  <meta name="description" content="When the working tree has changes, the bar above the composer and the Changes panel offer one button that fits the repository:" />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="description" content="The Changes button in the title bar, /changes, the composer bar's file count, and View &gt; Show Changes open a Changes tab in the right-hand side panel..." />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/undoing-a-turn-and-seeing-what-changed" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Houston" />
   <meta property="og:title" content="Undoing a turn, and seeing what changed | Houston docs" />
-  <meta property="og:description" content="When the working tree has changes, the bar above the composer and the Changes panel offer one button that fits the repository:" />
+  <meta property="og:description" content="The Changes button in the title bar, /changes, the composer bar's file count, and View &gt; Show Changes open a Changes tab in the right-hand side panel..." />
   <meta property="og:url" content="https://houstoncode.ai/docs/undoing-a-turn-and-seeing-what-changed" />
   <meta property="og:image" content="https://houstoncode.ai/assets/og.png" />
   <meta property="og:image:width" content="1200" />
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Undoing a turn, and seeing what changed | Houston docs" />
-  <meta name="twitter:description" content="When the working tree has changes, the bar above the composer and the Changes panel offer one button that fits the repository:" />
+  <meta name="twitter:description" content="The Changes button in the title bar, /changes, the composer bar's file count, and View &gt; Show Changes open a Changes tab in the right-hand side panel..." />
   <meta name="twitter:image" content="https://houstoncode.ai/assets/og.png" />
 
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
@@ -33,10 +33,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Undoing a turn, and seeing what changed",
-  "description": "When the working tree has changes, the bar above the composer and the Changes panel offer one button that fits the repository:",
+  "description": "The Changes button in the title bar, /changes, the composer bar's file count, and View > Show Changes open a Changes tab in the right-hand side panel...",
   "url": "https://houstoncode.ai/docs/undoing-a-turn-and-seeing-what-changed",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -89,7 +89,10 @@
         <nav class="docs-toc" aria-labelledby="toc-undoing-a-turn-and-seeing-what-changed">
           <h2 id="toc-undoing-a-turn-and-seeing-what-changed">On this page</h2>
           <ul>
+            <li><a href="#the-changes-view">The Changes view (desktop app)</a></li>
             <li><a href="#shipping-changes">Shipping changes (desktop app)</a></li>
+            <li><a href="#committing-and-pushing-yourself">Committing and pushing yourself (desktop app)</a></li>
+            <li><a href="#committing-pushing-and-pull-requests-in-the-terminal">Committing, pushing, and pull requests in the terminal</a></li>
             <li><a href="#prompts-houston-writes-for-you">Prompts Houston writes for you</a></li>
           </ul>
         </nav>
@@ -100,16 +103,39 @@
 <tr><td><code>/undo</code></td><td>puts back the files the last turn changed</td></tr>
 <tr><td><code>/redo</code></td><td>re-applies them</td></tr>
 <tr><td><code>/changes</code> (or <code>/diff</code>)</td><td>summarizes everything different in the working tree: each file with its status and lines gained and lost, plus a total</td></tr>
+<tr><td><code>/changes turn</code>, <code>/changes chat</code></td><td><em>terminal:</em> the same list for what the chat's latest turn, or the whole chat, changed (the Changes view's other two scopes)</td></tr>
+<tr><td><code>/changes [turn|chat] &lt;path&gt;</code></td><td><em>terminal:</em> that file's diff in the scope, with real line numbers and the changed words marked (long diffs stop after 200 lines)</td></tr>
+<tr><td><code>/changes [turn|chat] revert &lt;path&gt;</code></td><td><em>terminal:</em> shows the file's diff, asks <code>[y/N]</code>, and on a yes puts it back, as the Changes view's <strong>Revert</strong> does</td></tr>
+<tr><td><code>/diff last [n]</code></td><td><em>terminal:</em> shows the diff of this session's last edit, or the one <code>n</code> edits back</td></tr>
 </tbody>
 </table></div>
 <ul>
+<li><strong>Edits you didn't approve one by one still show up.</strong> In the terminal, an edit that lands without a prompt (auto-edit, full auto, or a saved rule) prints one line naming each file with its lines added and removed, like <code>✎ src/app.ts +12 -3</code>, and <code>/diff last</code> shows the whole diff.</li>
 <li><strong>Nothing to set up.</strong> Houston snapshots every write before it happens.</li>
 <li><strong>Best with auto-approve modes</strong>, where edits land without a prompt: &quot;that was wrong, put it back&quot; is one word rather than a hand revert.</li>
 <li><strong>Limits.</strong> <code>/undo</code> covers the last turn's file writes only. It doesn't undo shell commands, and it doesn't touch git history.</li>
 <li><code>/changes</code> is the natural question after a long autonomous run.</li>
+<li><strong>Reverting from the terminal.</strong> <code>/changes revert &lt;path&gt;</code> discards the file's uncommitted changes (or deletes it, if git doesn't have it yet); with <code>turn</code> or <code>chat</code> it puts the file back as it was before that turn or chat. Anything but <code>y</code> keeps the file. A file that changed again after the diff was shown is refused, so a revert never discards what you didn't see, and the revert waits while the chat's run is going. A path can be a unique end of one (<code>/changes app.ts</code>); write <code>./turn</code> for a file named like a scope.</li>
+</ul>
+<h2 id="the-changes-view">The Changes view (desktop app)</h2>
+<p>The <strong>Changes</strong> button in the title bar, <code>/changes</code>, the composer bar's file count, and <strong>View &gt; Show Changes</strong> open a <strong>Changes</strong> tab in the right-hand side panel, beside Preview and Background tasks. The button closes it again. Pick a scope at the top:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Scope</th><th>Shows</th></tr></thead>
+<tbody>
+<tr><td><strong>This turn</strong></td><td>what the chat's latest turn changed, against the files before that turn</td></tr>
+<tr><td><strong>This chat</strong></td><td>what every turn of the chat changed, against the files before the first of them</td></tr>
+<tr><td><strong>Working tree</strong></td><td>every uncommitted change in the project, tracked and untracked, from git. When the project folder is a subfolder of a repository, only changes inside that folder are listed</td></tr>
+</tbody>
+</table></div>
+<p>The two chat scopes come from the snapshots Houston takes before each write, so they work in a folder without git too; a turn cut by a rewind is left out, and very old snapshots are cleared over time (the view says when). The view remembers the scope you picked.</p>
+<ul>
+<li><strong>Reading diffs.</strong> Syntax colouring by file type, real line numbers, changed words marked, and a <strong>Side by side</strong> toggle that puts the old lines beside the new. A long change shows its first 300 lines; <strong>Show more</strong> reveals the rest 300 at a time. <strong>Show more lines above</strong> and <strong>below</strong> a change read the file as it is now and add the unchanged lines around it, 20 at a time (not for a deleted file, or one that changed since the view loaded: refresh first).</li>
+<li><strong>Open</strong> a file in its default app with the arrow button on its row.</li>
+<li><strong>Revert</strong> a whole file with the button on its row, or one change inside an edited file with <strong>Revert</strong> on that change. Each asks first. In <strong>Working tree</strong>, a file goes back to its last commit (a new file is deleted); in the chat scopes, it goes back to how it was before the turn or chat (a file the chat created is deleted). A revert is refused when the file changed since the list was read, and while the chat is running.</li>
+<li><strong>Comment on lines.</strong> Click a line (or its line number) to leave a comment on it; <code>Cmd+Enter</code> (<code>Ctrl+Enter</code>) saves and <code>Esc</code> cancels. Comments wait under their lines, can be edited or deleted, and stay while you switch scope, close the view or open another chat. A comment whose line no longer holds the code it was left on (a refresh moved or changed it), or that isn't in the current view, is listed below the diff instead, where it can still be edited, deleted, or sent. <strong>Send N comments to the agent</strong> sends them all as one message naming each file, line and the code on it; the chat shows it as &quot;N review comments&quot;, with the full text one click away. <strong>Discard</strong> asks before dropping them.</li>
 </ul>
 <h2 id="shipping-changes">Shipping changes (desktop app)</h2>
-<p>When the working tree has changes, the bar above the composer and the Changes panel offer one button that fits the repository:</p>
+<p>When the working tree has changes, the bar above the composer and the Changes view offer one button that fits the repository:</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Button</th><th>When</th></tr></thead>
 <tbody>
@@ -120,14 +146,35 @@
 </tbody>
 </table></div>
 <p>Each one hands the work to the agent as a normal turn, so every git and network step goes through your approvals.</p>
+<h2 id="committing-and-pushing-yourself">Committing and pushing yourself (desktop app)</h2>
+<p>The Changes view also has a commit form, for when you'd rather not spend an agent turn:</p>
+<ul>
+<li><strong>Commit message</strong>, with <strong>Suggest message</strong>, which asks the chat's model (or your default model in a new chat) to describe the uncommitted changes, the way a chat gets its title. The diff goes to that model's provider, with the contents of credential files (such as <code>.env</code> or a private key) left out and secret-looking values masked. Edit the suggestion as you like.</li>
+<li><strong>Commit</strong> stages every change and commits it (<code>Cmd+Enter</code> / <code>Ctrl+Enter</code> in the message box). When the project folder is below the repository root (one package of a monorepo), only changes under that folder are staged and committed, the ones the Changes view lists. The message is kept as written, <code>#</code> lines included. The repository's own git hooks do not run. While a merge, rebase, cherry-pick, or revert is in progress, Commit is refused: resolve the conflicts and finish the operation in a terminal first.</li>
+<li><strong>Push</strong> sends the branch's new commits to the branch of the same name on its remote; on a first push it reads <strong>Publish branch</strong> and sets the upstream on the repository's remote. A branch made from another one (<code>git switch -c feat origin/main</code>) is pushed as <code>feat</code>, never onto <code>main</code>, and its upstream becomes <code>origin/feat</code>. If ssh would need to ask something (an unknown host key, a key passphrase), the push fails instead of waiting. It pushes to network remotes only (https, ssh, git): a remote whose push URL is a folder on this computer, a <code>file://</code> URL, or an <code>ext::</code> / <code>fd::</code> transport is refused, since that push would run git in that folder with its hooks. Submodules are never pushed along with it.</li>
+</ul>
+<p>Houston refuses to commit or push when the repository's own git config names a program git would run for it (a signing program, an ssh command, a credential helper, an include, a remote helper, or an alternate-refs command) or pushes submodules too, or when that config can't be read in full: use a terminal there. It also won't commit in a repository whose own config defines a git filter (as git-crypt, transcrypt, or <code>git lfs install --local</code> set up), since Houston doesn't run it and the files would be stored unfiltered, and won't push from a repository that uses Git LFS, whose upload runs from a hook Houston doesn't run. Your global git config (identity, signing, credentials) applies as usual. <strong>Create PR</strong> stays a hand-off to the agent.</p>
+<p><strong>Pull request chip.</strong> When the chat's branch has a pull request on GitHub, a chip at the top of the message box shows its number, state (Open, Draft, Merged, Closed) and checks (passed, running, failing); click it to open the PR in your browser. It needs the GitHub CLI (<code>gh</code>) installed and signed in, and a GitHub remote. It refreshes when the window regains focus, when a turn ends, and every few minutes.</p>
+<h2 id="committing-pushing-and-pull-requests-in-the-terminal">Committing, pushing, and pull requests in the terminal</h2>
+<p>The terminal has the same actions as commands, run by the same code with the same refusals (no repository hooks, no repository config that runs a program, no commit mid-merge, network remotes only):</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Command</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>/commit [message]</code></td><td>lists the files, shows the message, asks <code>[y/N]</code>, then stages every change under the session's folder and commits it (the list says so when it leaves out untracked files the commit includes). With no message, the chat's model suggests one first (as <strong>Suggest message</strong> does); you still confirm it</td></tr>
+<tr><td><code>/push</code></td><td>pushes the branch's new commits, or publishes the branch on a first push, as <strong>Push</strong> does</td></tr>
+<tr><td><code>/ship</code></td><td>sends the agent the request the shipping button would (<strong>Create PR</strong>, <strong>Publish to GitHub</strong>, <strong>Push first commit</strong>, or <strong>Commit &amp; push</strong>, whichever fits), shown as that action</td></tr>
+<tr><td><code>/pr</code></td><td>the branch's pull request: number, state, link, and its checks, each listed with failures first. Needs <code>gh</code> signed in and a GitHub remote</td></tr>
+</tbody>
+</table></div>
+<p>A command of your own with one of these names (in <code>.houston/commands</code>) runs instead of the built-in.</p>
 <h2 id="prompts-houston-writes-for-you">Prompts Houston writes for you</h2>
-<p><code>/review</code>, <code>/agent</code>, the shipping buttons, and a session another chat handed off each send the agent a detailed prompt. The chat shows what you did (for example &quot;/review&quot; or &quot;Create PR&quot;) instead of that prompt. Open <strong>Instructions sent to the agent</strong> under it to read the exact text. The terminal prints a one-line summary in its place.</p>
+<p><code>/review</code>, <code>/init</code>, <code>/agent</code>, the shipping buttons, and a session another chat handed off each send the agent a detailed prompt. The chat shows what you did (for example &quot;/review&quot; or &quot;Create PR&quot;) instead of that prompt. Open <strong>Instructions sent to the agent</strong> under it to read the exact text. The terminal prints a one-line summary in its place.</p>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/editing-files-while-it-works"><span>Previous</span>Editing files while it works</a><a class="docs-next" href="/docs/rewinding-to-an-earlier-message"><span>Next</span>Rewinding to an earlier message</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -135,6 +182,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -169,13 +217,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -188,6 +239,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Running your own commands (!) | Houston docs</title>
-  <meta name="description" content="Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test. Output streams as it happens." />
-  <meta name="houston-docs-version" content="v0.12.0" />
+  <meta name="description" content="Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test." />
+  <meta name="houston-docs-version" content="v0.13.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/running-your-own-commands" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Houston" />
   <meta property="og:title" content="Running your own commands (!) | Houston docs" />
-  <meta property="og:description" content="Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test. Output streams as it happens." />
+  <meta property="og:description" content="Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test." />
   <meta property="og:url" content="https://houstoncode.ai/docs/running-your-own-commands" />
   <meta property="og:image" content="https://houstoncode.ai/assets/og.png" />
   <meta property="og:image:width" content="1200" />
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Houston, the open-source AI coding agent: a coding agent you can leave in full auto. Shell commands run in an OS sandbox on macOS and Linux. Bring your own model." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Running your own commands (!) | Houston docs" />
-  <meta name="twitter:description" content="Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test. Output streams as it happens." />
+  <meta name="twitter:description" content="Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test." />
   <meta name="twitter:image" content="https://houstoncode.ai/assets/og.png" />
 
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
@@ -33,10 +33,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Running your own commands (!)",
-  "description": "Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test. Output streams as it happens.",
+  "description": "Type ! and a command to run it in your own shell without leaving the session: !git status, !npm test.",
   "url": "https://houstoncode.ai/docs/running-your-own-commands",
   "inLanguage": "en",
-  "version": "v0.12.0",
+  "version": "v0.13.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -87,18 +87,21 @@
         <a class="docs-crumb" href="/docs/">Houston docs</a>
         <h1>Running your own commands (!)</h1>
         <div class="prose">
-<p>Type <code>!</code> and a command to run it in your own shell without leaving the session: <code>!git status</code>, <code>!npm test</code>. Output streams as it happens.</p>
+<p>Type <code>!</code> and a command to run it in your own shell without leaving the session: <code>!git status</code>, <code>!npm test</code>. Output streams as it happens: inline in the terminal app, and in a new terminal tab below the chat in the desktop app.</p>
 <ul>
 <li><strong>The agent sees it too.</strong> What you ran and what it printed is added to the conversation, so you can follow up with &quot;now fix those failures&quot; with nothing to paste back. Long output is trimmed to its last lines, where errors usually are.</li>
 <li><strong>It's your shell, not the agent's.</strong> It runs unsandboxed, in your project folder, with your environment, exactly as if you'd typed it in another window. The sandbox exists to confine the agent, which can be steered by instructions hidden in what it reads; a command you typed yourself is your own decision.</li>
-<li><code>!</code> alone, or <code>!</code> in the middle of a line, is ordinary text.</li>
+<li><strong>In the desktop app</strong> the command gets a terminal tab of its own, which keeps its output after the command ends. The chat shows the command you typed and how it ended; click it to see exactly what the agent was given. A command that finishes while the agent is working is kept, and joins the chat once that turn ends.</li>
+<li><strong>Typed while the agent works,</strong> a <code>!</code> line is never sent to the model as text. In the desktop app it runs right away in its own tab. In the terminal it waits, like a <code>/command</code>, and runs once the turn ends.</li>
+<li><strong><code>Ctrl-C</code> stops the command</strong> in the terminal app, as it would in your shell, and leaves Houston running.</li>
+<li><code>!</code> alone, or <code>!</code> in the middle of a line, is ordinary text. So is a <code>!</code> line sent with an image or attached context.</li>
 </ul>
         </div>
         <nav class="docs-pager" aria-label="Previous and next topics"><a class="docs-prev" href="/docs/being-told-when-it-needs-you"><span>Previous</span>Being told when it needs you</a><a class="docs-next" href="/docs/remembering-an-instruction"><span>Next</span>Remembering an instruction (#)</a></nav>
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.12.0</p>
+        <p class="docs-version">For v0.13.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
@@ -106,6 +109,7 @@
             <li><a href="/docs/clients">Clients (where Houston runs)</a></li>
             <li><a href="/docs/models">Models</a></li>
             <li><a href="/docs/settings-and-keys">Settings and keys</a></li>
+            <li><a href="/docs/importing-from-other-tools">Importing from other tools</a></li>
         </ul>
         <h3 id="nav-working-with-the-agent">Working with the agent</h3>
         <ul aria-labelledby="nav-working-with-the-agent">
@@ -140,13 +144,16 @@
         <h3 id="nav-sessions-and-automation">Sessions and automation</h3>
         <ul aria-labelledby="nav-sessions-and-automation">
             <li><a href="/docs/context-worktrees-and-history">Context, worktrees, and history</a></li>
+            <li><a href="/docs/background-work-wakes-the-chat">Background work wakes the chat</a></li>
             <li><a href="/docs/spawn-separate-sessions">Spawn separate sessions</a></li>
             <li><a href="/docs/proposed-sessions">Proposed sessions</a></li>
             <li><a href="/docs/watching-work-you-sent-off">Watching work you sent off (/spawned)</a></li>
+            <li><a href="/docs/background-tasks-in-the-terminal">Background tasks in the terminal (/tasks)</a></li>
             <li><a href="/docs/scheduled-runs">Scheduled runs</a></li>
         </ul>
         <h3 id="nav-extending-houston">Extending Houston</h3>
         <ul aria-labelledby="nav-extending-houston">
+            <li><a href="/docs/customize-page">Customize page</a></li>
             <li><a href="/docs/skills">Skills</a></li>
             <li><a href="/docs/custom-subagents">Custom subagents</a></li>
             <li><a href="/docs/hooks">Hooks</a></li>
@@ -159,6 +166,7 @@
             <li><a href="/docs/what-a-session-cost">What a session cost (/cost)</a></li>
             <li><a href="/docs/checking-your-setup">Checking your setup (/doctor)</a></li>
             <li><a href="/docs/version-and-updates">Version and updates</a></li>
+            <li><a href="/docs/finding-commands-and-shortcuts">Finding commands and shortcuts</a></li>
             <li><a href="/docs/edit-view-and-go-menus">Edit, View, and Go menus</a></li>
             <li><a href="/docs/help-menu">Help menu</a></li>
             <li><a href="/docs/sharing-houston">Sharing Houston</a></li>
