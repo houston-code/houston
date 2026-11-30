@@ -5,7 +5,8 @@ import type { ToolDef, ToolKind } from './tools'
 /**
  * Tools whose "Allow for run" grant is their own, not their kind's: each starts
  * something that keeps acting without the user (a schedule, a background session, a
- * writable subagent). A write-kind grant must not cover them, nor theirs ordinary writes.
+ * writable subagent). A write-kind grant must not cover them, and their grant must not
+ * cover ordinary writes.
  */
 const OWN_GRANT_TOOLS: ReadonlySet<string> = new Set(['schedule_run', 'spawn_session', 'dispatch_writable_agent'])
 
