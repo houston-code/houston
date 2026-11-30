@@ -563,7 +563,7 @@ function scratchDirs(): string[] {
  * logs and scratch files (`> /tmp/server.log`). Lexical like {@link isWithinRoots},
  * so `/tmp/../etc/passwd` normalizes to `/etc/passwd` and is not exempt.
  */
-function isScratchTarget(abs: string): boolean {
+export function isScratchTarget(abs: string): boolean {
   // POSIX-normalized, not host-resolved: on Windows `resolve('/dev/null')` is
   // `D:\\dev\\null`, yet `/dev/null` is what Git Bash (and every POSIX shell) means.
   // normalize still collapses `..`, so `/dev/null/../../etc/passwd` is not exempt.
