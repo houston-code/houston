@@ -6,6 +6,15 @@ import { _electron as electron, test, type ElectronApplication } from '@playwrig
 
 export const ROOT = join(__dirname, '..')
 
+/**
+ * macOS launches use Chromium's mock keychain. safeStorage still encrypts the credential
+ * store, with a fixed key, but never touches the real Keychain, whose state depends on
+ * the machine: on a release runner (which adds a signing keychain to the search list) and
+ * on a developer's Mac, a read can stop at a Keychain prompt that nothing answers, and
+ * the window then never gets past loading.
+ */
+const PLATFORM_SWITCHES = process.platform === 'darwin' ? ['--use-mock-keychain'] : []
+
 /** How long `close()` waits for a clean quit before killing the app. */
 const CLOSE_TIMEOUT_MS = 15_000
 
@@ -164,7 +173,7 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<LaunchedApp> 
   try {
     app = await electron.launch({
       executablePath: target.executablePath,
-      args: [...(opts.switches ?? []), ...target.args, `--user-data-dir=${userDataDir}`],
+      args: [...PLATFORM_SWITCHES, ...(opts.switches ?? []), ...target.args, `--user-data-dir=${userDataDir}`],
       env
     })
   } catch (err) {
