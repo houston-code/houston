@@ -15,6 +15,8 @@ export interface MockProvider {
   baseUrl: string
   /** The tool results the app sent back, in order: the output of each tool it ran. */
   toolResults: string[]
+  /** Every image data URL the app sent (a tool's screenshot follows as a user turn), in order. */
+  images: string[]
   /** How many chat-completion requests the app made. */
   requests: number
   /** The Authorization header of each chat-completion request, in order ('' when absent). */
@@ -31,6 +33,15 @@ export function contentText(content: unknown): string {
     return content.map((p) => (p && typeof p === 'object' && 'text' in p ? String(p.text) : '')).join('')
   }
   return ''
+}
+
+/** The image data URLs in a chat message's content parts. */
+function imageUrls(m: ChatMessage): string[] {
+  if (!Array.isArray(m.content)) return []
+  return m.content.flatMap((p: unknown) => {
+    const url = (p as { type?: unknown; image_url?: { url?: unknown } } | null)?.image_url?.url
+    return (p as { type?: unknown } | null)?.type === 'image_url' && typeof url === 'string' ? [url] : []
+  })
 }
 
 /**
@@ -54,6 +65,7 @@ export function startMockProvider(
   const state: MockProvider = {
     baseUrl: '',
     toolResults: [],
+    images: [],
     requests: 0,
     authorizations: [],
     lastMessages: [],
@@ -82,6 +94,8 @@ export function startMockProvider(
       const results = messages.filter((m) => m.role === 'tool').map((m) => contentText(m.content))
       // Record each tool result the first time it shows up.
       for (let i = state.toolResults.length; i < results.length; i++) state.toolResults.push(results[i])
+      const images = messages.flatMap(imageUrls)
+      for (let i = state.images.length; i < images.length; i++) state.images.push(images[i])
       const step =
         typeof script === 'function'
           ? script(messages, (parsed.tools?.length ?? 0) > 0)
