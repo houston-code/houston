@@ -4085,7 +4085,7 @@ export default function App(): JSX.Element {
         ) : chatItems.length === 0 ? (
           <div className="welcome">
             <h1>Houston</h1>
-            <p>A model-agnostic, sandboxed coding agent. Decoupled from your model bill.</p>
+            <p>An open-source coding agent that works with the model you choose.</p>
             {showChecklist && connectOpen ? (
               <ConnectModel
                 settings={settings}
