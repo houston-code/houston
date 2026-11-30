@@ -52,8 +52,7 @@ test('every view_localhost capture in a run shows the page, the first included',
     { tool: 'view_localhost', args: { url: site.url } },
     { text: 'Captured twice.' }
   ])
-  // The mock keychain keeps a local macOS run from stopping at a keychain prompt.
-  const { app, close } = await launchApp({ switches: ['--use-mock-keychain'] })
+  const { app, close } = await launchApp()
 
   try {
     const page = await app.firstWindow()
