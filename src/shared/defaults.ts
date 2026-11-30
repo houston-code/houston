@@ -69,8 +69,19 @@ export function resolveShellOutputBudget(
 }
 
 /**
- * Built-in providers seeded on first run. Model lists are starting points only —
- * users can edit them or fetch the live list from each provider in Settings.
+ * Built-in providers seeded on first run. Model lists are starting points: users can
+ * edit them or fetch the live list in Settings.
+ *
+ * Seeds are model ids only; the display name derives from the id (`modelDisplayName` in
+ * models.ts), so a seeded model reads like a fetched one. Prices and per-model rules
+ * live in model-facts.ts, not here. When a seed changes, existing installs get the new
+ * ids through a scoped settings migration in main/store.ts, which only adds ids: a
+ * superseded model that still serves is never removed (retired ones go through
+ * `pruneDefaultModels`).
+ *
+ * eval-live.yml's scheduled runs score fixed model ids, not a provider's default, so
+ * changing a `defaultModel` breaks nothing in CI. Scoring a new default needs a baseline
+ * first: `HOUSTON_EVAL_MODEL=<id> npm run eval:baseline`.
  */
 export function defaultProviders(): ProviderConfig[] {
   return [
@@ -78,23 +89,13 @@ export function defaultProviders(): ProviderConfig[] {
       id: 'anthropic',
       kind: 'anthropic',
       label: 'Anthropic (Claude)',
-      // Model ids only — the display name is derived from the id (see
-      // `modelDisplayName` in models.ts), so a seeded model reads identically to one
-      // added via Fetch. No hardcoded labels to drift out of sync with fetched ids.
-      // The current lineup, one model per tier. Superseded releases (Fable 5.1 / 5, Opus 4.8 /
-      // 4.7, Sonnet 4.6, Haiku 4.5) still serve, so the migrations that brought in their
-      // successors (v9, v12, v16) only add new ids; they never remove a model a user may be using.
+      // One model per tier.
       models: [
         { id: 'claude-fable-5-2' },
         { id: 'claude-opus-5-5' },
         { id: 'claude-sonnet-5-5' },
         { id: 'claude-haiku-5-5' }
       ],
-      // eval-live.yml's scheduled runs score claude-haiku-5-5 here (and gpt-6-luna and
-      // gemini-3.5-flash-lite on the other providers), not a provider's default, so changing
-      // one breaks nothing in CI. Scoring the new default (a dispatch with its model id, or a
-      // local live run with no HOUSTON_EVAL_MODEL) needs a baseline for it first:
-      // HOUSTON_EVAL_MODEL=<id> npm run eval:baseline.
       defaultModel: 'claude-opus-5-5',
       requiresKey: true,
       hasKey: false,
@@ -104,12 +105,8 @@ export function defaultProviders(): ProviderConfig[] {
       id: 'openai',
       kind: 'openai',
       label: 'OpenAI (GPT)',
-      // The GPT-6 line, one model per codename tier: astra (flagship), sol (near-astra at a
-      // fifth of the price, so the default), terra (half of sol's price, fast), luna
-      // (efficient). The GPT-5.x and o-series models it supersedes still serve, so the
-      // v8, v15 and v17 migrations only add these ids to existing installs (gpt-6-astra and
-      // gpt-6.1-sol, which 6.2 replaced in the seed, still serve). Starting points
-      // only: the live list is a Fetch away, and the display name derives from the id.
+      // One model per tier: astra (flagship), sol (the default, for cost), terra (fast),
+      // luna (efficient).
       models: [{ id: 'gpt-6.2-astra' }, { id: 'gpt-6.2-sol' }, { id: 'gpt-6.1-terra' }, { id: 'gpt-6-luna' }],
       defaultModel: 'gpt-6.2-sol',
       requiresKey: true,
@@ -120,19 +117,13 @@ export function defaultProviders(): ProviderConfig[] {
       id: 'gemini',
       kind: 'gemini',
       label: 'Google (Gemini)',
-      // gemini-3.8-flash is the default: Google's newest stable Flash, fast and cheap for
-      // agent turns. gemini-4-argon is Google's flagship reasoning model, seeded for hard
-      // work but not the default: it costs more (introductory $2/$10, then $4/$20 from
-      // 2026-12-01) and Google warns hard prompts can take minutes. It replaced
-      // gemini-3.1-pro-preview in the seed. gemini-3.5-flash-lite is the low-cost tier.
-      // Migrations only add ids to existing installs (v7, v13); nothing is pruned, since
-      // the models they supersede still serve. gemini-2.5-pro (closed to new users) is
-      // left on installs that have it: from 2026-12-01 Google serves it as 3.8 Flash and
-      // bills it at those rates, which model-facts.ts schedules, so it keeps answering.
+      // The default is the Flash tier (fast and cheap for agent turns); argon, the
+      // flagship reasoning model, costs more and can be slow on hard prompts.
       //
-      // NB the live /models list is NOT a safe source of truth here: it has listed retired
-      // ids that 404 and models that could not serve under load. Only a real call proves a
-      // model works, which is what the gemini leg of provider-canary.yml does nightly.
+      // The live /models list is NOT a safe source of truth: it has listed ids that 404
+      // or can't serve under load. Only a real call proves a model works (the gemini leg
+      // of provider-canary.yml, nightly). Scheduled price changes for these models are
+      // rows in model-facts.ts, applied by date in `pricingAt`.
       models: [
         { id: 'gemini-4-argon' },
         { id: 'gemini-3.8-flash' },
@@ -168,19 +159,13 @@ export function defaultProviders(): ProviderConfig[] {
 
 /**
  * Union newly-added built-in default models into a saved provider list, matched by
- * provider id. The curated model lists are a starting point that grows as providers
- * ship new models (e.g. GPT-5); this lets the settings migration backfill those into
- * existing installs without clobbering a user's own edits or re-adding models they've
- * deleted. Only providers whose id matches a built-in default are touched — custom
- * endpoints and the local providers' empty lists are left exactly as the user left
- * them. New default models are appended, so the user's ordering and `defaultModel`
- * are preserved.
+ * provider id, so the settings migration can bring new seeds to existing installs.
+ * Only built-in provider ids are touched; additions are appended, so the user's order
+ * and `defaultModel` are kept.
  *
- * `onlyIds` scopes the backfill to a specific set of model ids. A later schema bump
- * that introduces a single new default (e.g. a new Claude model) passes it so the
- * upgrade adds just that model — a full backfill would re-add every other default the
- * user has since deleted, which the version-gated migration exists to prevent. Omit it
- * for the first-run/pre-v2 path, which seeds the whole default set.
+ * `onlyIds` scopes the backfill to the ids a schema bump introduces: a full backfill
+ * would re-add every default the user has since deleted. Omit it only for the
+ * first-run/pre-v2 path, which seeds the whole set.
  */
 export function backfillDefaultModels(
   saved: ProviderConfig[],
@@ -236,13 +221,9 @@ export function pruneDefaultModels(
 }
 
 /**
- * Drop stored per-model `label` overrides from built-in providers so their display
- * names come from `modelDisplayName` (derived from the id) instead of a stale
- * hardcoded string a past version seeded. Built-in labels used to be a mix of
- * title-case ("Claude Opus 4.8") and dotted-id ("claude-opus-4.8") forms that never
- * matched what a live Fetch returns (raw ids, no label) — so the same provider's
- * list read inconsistently. This normalizes existing installs to one convention per
- * provider. Custom endpoints (`builtIn: false`) keep any label the user set.
+ * Drop stored per-model `label` overrides from built-in providers, so display names
+ * come from `modelDisplayName` (the id) as they do for fetched models. Custom
+ * endpoints (`builtIn: false`) keep any label the user set.
  */
 export function stripBuiltInModelLabels(saved: ProviderConfig[]): ProviderConfig[] {
   return saved.map((p) => {
@@ -314,9 +295,8 @@ export function defaultSettings(): AppSettings {
     selected: null,
     approvalPolicy: 'ask',
     recentWorkspaces: [],
-    // compactionThreshold is deliberately unset: absent means "automatic"
-    // (window-relative — see resolveCompactionThreshold); only a user's explicit
-    // override is ever stored.
+    // compactionThreshold is deliberately unset: absent means automatic (window-relative,
+    // see resolveCompactionThreshold); only an explicit user override is stored.
     shellOutputMaxBytes: DEFAULT_SHELL_OUTPUT_MAX_BYTES,
     reasoningEffort: DEFAULT_REASONING_EFFORT,
     stallDetection: true,
