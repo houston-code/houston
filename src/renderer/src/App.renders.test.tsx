@@ -169,6 +169,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
 })
+// Every test opens the Changes tab, whose DiffPanel is a lazy chunk. Loaded cold, it
+// arrives whenever the module transform finishes, which under a busy parallel run can be
+// after a test's settle() and so after the streaming test has counted the panes' renders
+// (it found no diff list). Load it before any test mounts the App.
+beforeAll(async () => {
+  await import('./components/DiffPanel')
+}, 60_000)
 function runFrames(): void {
   act(() => {
     for (const cb of frames.splice(0)) cb(performance.now())

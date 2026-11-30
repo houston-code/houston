@@ -3,13 +3,66 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 const script = resolve(dirname(fileURLToPath(import.meta.url)), 'apt-install.sh')
 const dirs = []
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
+
+/**
+ * The stub `sudo`, `dpkg-query`, `dpkg` and `apt-get` (in `bin`) and the pass-through
+ * `timeout` (in `fakeTimeout`, left off PATH when a test wants the real one). They take
+ * their whole behaviour from STUB_* variables and keep their state in $STUB_DIR, so one set
+ * serves every test. Written once rather than per test: macOS assesses every new executable
+ * the first time it runs, a few hundred milliseconds each on an idle machine and far longer
+ * when parallel test files queue on the same service, and per-test stubs paid that four or
+ * five times a test, which pushed tests past their timeout under a full parallel run.
+ */
+let stubs
+function writeStubs() {
+  const root = mkdtempSync(join(tmpdir(), 'apt-install-stubs-'))
+  stubs = { root, bin: join(root, 'bin'), fakeTimeout: join(root, 'timeout') }
+  mkdirSync(stubs.bin)
+  mkdirSync(stubs.fakeTimeout)
+  const stub = (dir, name, body) => {
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`)
+    chmodSync(join(dir, name), 0o755)
+  }
+  stub(stubs.bin, 'sudo', 'exec "$@"')
+  stub(stubs.fakeTimeout, 'timeout', 'echo "timeout $1 $2 $3" >> "$STUB_DIR/timeout.log"; shift 3; exec "$@"')
+  stub(stubs.bin, 'dpkg-query', 'pkg="${@: -1}"; case " $STUB_INSTALLED $(cat "$STUB_DIR/installed" 2>/dev/null) " in *" $pkg "*) printf installed ;; *) exit 1 ;; esac')
+  stub(
+    stubs.bin,
+    'dpkg',
+    [
+      'echo "$*" >> "$STUB_DIR/dpkg.log"',
+      '[ -z "$STUB_DPKG_FAILS" ] || exit 1',
+      'for a in "$@"; do case "$a" in *.deb) printf "%s " "$(basename "$a" .deb)" >> "$STUB_DIR/installed" ;; esac; done'
+    ].join('\n')
+  )
+  stub(
+    stubs.bin,
+    'apt-get',
+    [
+      'echo "$*" >> "$STUB_DIR/apt.log"',
+      'verb=; for a in "$@"; do case "$a" in update|install) verb=$a ;; esac; done',
+      'n=$(($(cat "$STUB_DIR/$verb.count" 2>/dev/null || echo 0) + 1)); echo "$n" > "$STUB_DIR/$verb.count"',
+      'if [ "$verb" = update ] && [ -n "$STUB_HANG_UPDATE" ]; then exec sleep 60; fi',
+      'limit=$STUB_UPDATE_FAILURES; [ "$verb" = install ] && limit=$STUB_INSTALL_FAILURES',
+      '[ "$n" -gt "$limit" ] || exit 100',
+      'archives=; seen=; for a in "$@"; do case "$a" in Dir::Cache::Archives=*) archives=${a#*=} ;; esac; done',
+      'if [ "$verb" = install ] && [ -n "$archives" ]; then for a in "$@"; do if [ -n "$seen" ]; then case "$a" in -*|*=*) ;; *) echo fetched > "$archives/$a.deb" ;; esac; fi; [ "$a" != install ] || seen=1; done; fi'
+    ].join('\n')
+  )
+  // Run each once here, so that first-run assessment is paid in setup and not inside a test.
+  const warm = join(root, 'warm')
+  mkdirSync(warm)
+  for (const [dir, name] of [[stubs.bin, 'sudo'], [stubs.bin, 'dpkg-query'], [stubs.bin, 'dpkg'], [stubs.bin, 'apt-get'], [stubs.fakeTimeout, 'timeout']]) {
+    spawnSync(join(dir, name), [], { env: { PATH: SYSTEM_PATH, STUB_DIR: warm } })
+  }
+}
 
 /**
  * Runs apt-install.sh against stubbed `sudo`, `timeout`, `dpkg-query` and `apt-get`, which
@@ -29,43 +82,17 @@ function run(packages, opts = {}) {
   const { installed = [], updateFailures = 0, installFailures = 0, realTimeout = false, hangUpdate = false, cached, fresh = false, dpkgFails = false, env = {} } = opts
   const dir = mkdtempSync(join(tmpdir(), 'apt-install-'))
   dirs.push(dir)
-  const stub = (name, body) => {
-    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`)
-    chmodSync(join(dir, name), 0o755)
-  }
-  stub('sudo', 'exec "$@"')
-  if (!realTimeout) stub('timeout', 'echo "timeout $1 $2 $3" >> "$STUB_DIR/timeout.log"; shift 3; exec "$@"')
-  stub('dpkg-query', 'pkg="${@: -1}"; case " $STUB_INSTALLED $(cat "$STUB_DIR/installed" 2>/dev/null) " in *" $pkg "*) printf installed ;; *) exit 1 ;; esac')
-  stub(
-    'dpkg',
-    [
-      'echo "$*" >> "$STUB_DIR/dpkg.log"',
-      '[ -z "$STUB_DPKG_FAILS" ] || exit 1',
-      'for a in "$@"; do case "$a" in *.deb) printf "%s " "$(basename "$a" .deb)" >> "$STUB_DIR/installed" ;; esac; done'
-    ].join('\n')
-  )
   const cacheDir = join(dir, 'debs')
   if (cached) {
     mkdirSync(cacheDir)
     for (const pkg of cached) writeFileSync(join(cacheDir, `${pkg}.deb`), 'cached')
   }
-  stub(
-    'apt-get',
-    [
-      'echo "$*" >> "$STUB_DIR/apt.log"',
-      'verb=; for a in "$@"; do case "$a" in update|install) verb=$a ;; esac; done',
-      'n=$(($(cat "$STUB_DIR/$verb.count" 2>/dev/null || echo 0) + 1)); echo "$n" > "$STUB_DIR/$verb.count"',
-      'if [ "$verb" = update ] && [ -n "$STUB_HANG_UPDATE" ]; then exec sleep 60; fi',
-      'limit=$STUB_UPDATE_FAILURES; [ "$verb" = install ] && limit=$STUB_INSTALL_FAILURES',
-      '[ "$n" -gt "$limit" ] || exit 100',
-      'archives=; seen=; for a in "$@"; do case "$a" in Dir::Cache::Archives=*) archives=${a#*=} ;; esac; done',
-      'if [ "$verb" = install ] && [ -n "$archives" ]; then for a in "$@"; do if [ -n "$seen" ]; then case "$a" in -*|*=*) ;; *) echo fetched > "$archives/$a.deb" ;; esac; fi; [ "$a" != install ] || seen=1; done; fi'
-    ].join('\n')
-  )
   const res = spawnSync('bash', [script, ...packages], {
     encoding: 'utf8',
     env: {
-      PATH: `${dir}:${SYSTEM_PATH}`,
+      PATH: [...(realTimeout ? [] : [stubs.fakeTimeout]), stubs.bin, SYSTEM_PATH].join(':'),
+      // The script's own staging folder (mktemp -d) lands here and is removed with it.
+      TMPDIR: dir,
       STUB_DIR: dir,
       STUB_INSTALLED: installed.join(' '),
       STUB_UPDATE_FAILURES: String(updateFailures),
@@ -88,6 +115,12 @@ const SYSTEM_PATH = '/usr/bin:/bin:/opt/homebrew/bin'
 const hasTimeout = spawnSync('bash', ['-c', 'command -v timeout'], { env: { PATH: SYSTEM_PATH } }).status === 0
 
 describe.skipIf(process.platform === 'win32')('apt-install.sh', () => {
+  // Generous because it is where the new stubs are first run (see writeStubs).
+  beforeAll(writeStubs, 60_000)
+  afterAll(() => {
+    if (stubs) rmSync(stubs.root, { recursive: true, force: true })
+  })
+
   it('skips apt entirely when every package is already installed', () => {
     const res = run(['bubblewrap', 'xvfb'], { installed: ['bubblewrap', 'xvfb'] })
     expect(res.status).toBe(0)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, realpathSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mcpToolName } from '@shared/mcp'
@@ -60,6 +60,7 @@ import { QUARANTINE_SYSTEM_PROMPT } from './untrusted'
 import Anthropic from '@anthropic-ai/sdk'
 import { createMessagesProvider } from '../providers/anthropic'
 import { spillNote } from './shellSpill'
+import { isScratchTarget } from './permissions'
 import { idleTimeoutFetch } from '../providers/idle-fetch'
 import { promptCacheKeyFor } from '../providers/caching'
 import { startFlakySseServer, type Hiccup } from '../test/flaky-sse-server'
@@ -10032,9 +10033,15 @@ describe('egress hardening', () => {
     })
 
     it("reads the run's own spilled output back unasked, and only reads", async () => {
-      // Outside the temp folders (which count as scratch anyway) and outside the
-      // workspace, like the real app data folder; with a space, like macOS's.
-      const cacheDir = join(process.cwd(), 'node_modules', '.cache')
+      // Outside the temp folders (which count as scratch, so every command below would
+      // run unasked there) and outside the workspace, like the real app data folder;
+      // with a space, like macOS's. The checkout's cache folder qualifies unless the
+      // checkout itself is under a temp folder, and then the home folder's does.
+      const cacheDir = [
+        join(realpathSync(process.cwd()), 'node_modules', '.cache'),
+        join(realpathSync(homedir()), '.cache')
+      ].find((d) => !isScratchTarget(d))
+      if (!cacheDir) throw new Error('needs a folder outside the temp folders: neither the checkout nor the home folder is')
       mkdirSync(cacheDir, { recursive: true })
       const userData = mkdtempSync(join(cacheDir, 'houston spill-'))
       setUserDataDir(userData)
