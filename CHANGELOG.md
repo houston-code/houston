@@ -1,5 +1,282 @@
 # Changelog
 
+## v0.13.0 - 2026-11-30
+
+Multiple chat windows, a much fuller terminal client, faster long chats, and a broad security and reliability pass.
+
+Several defaults for permissions, shell network, hooks and headless exit codes have changed. Read Breaking changes and Required steps before upgrading.
+
+### Breaking changes
+- Deny rules now always win, wherever they sit in the list. An allow rule no longer skips the prompt for a command that leaves the workspace or discards work. The exception is a rule that names that exact command or its dangerous part (#830).
+- Approving a shell command no longer grants it network, whether you approve it once, for the chat, or as a saved rule. In every attended mode, Houston asks a separate network question the first time a sandboxed command fails for lack of network (#870).
+- Shell commands and local MCP servers no longer inherit secret-looking environment variables (for example `GITHUB_PAT`, `SMTP_PASS`, `*_SESSION`). `*_URL` and `*_URI` values have any `user:password@` part removed (#815).
+- Project plugins (`.houston/plugins/*.js`) now run only in a folder trusted for exactly those files.
+  - Agent writes to project control files now ask in every mode, and "Allow for this chat" does not cover them. This includes `.houston/`, `.vscode/`, `.husky/`, `.github/workflows/`, `.envrc`, `.mcp.json`, git hooks and git config (#823, #992).
+- A PreToolUse hook's approval no longer skips checks that ask in every mode, and approvals from project hooks are ignored. "Allow for run" no longer extends from one tool to `schedule_run`, `spawn_session`, `dispatch_writable_agent`, or another MCP server (#834).
+- Hooks are now stopped after 60 seconds by default (#716).
+- The desktop app ignores `NODE_EXTRA_CA_CERTS` and `NODE_OPTIONS`. Packaged builds also ignore the Node debugger, and on macOS and Windows they ignore `ELECTRON_RUN_AS_NODE` (#825).
+- Headless `--max-cost` is now a hard per-turn limit. A run stopped by it ends with `status: "limit"`, `limitReason: "max-cost"` and exit code 3 (#795).
+- Other headless changes:
+  - A run stopped by SIGINT, SIGTERM or SIGHUP reports `status: "aborted"` instead of `"error"` (#765).
+  - An unknown `--approval` value now exits with an error instead of running in Plan mode (#731).
+  - A closed stdout stops the run with exit code 141 (#1013).
+- Integrated terminal shells, and anything started in them, now stop when their window closes, reloads or crashes (#649).
+
+### Required steps
+- If the desktop app needs company certificates, add them to the OS certificate store. `NODE_EXTRA_CA_CERTS` is no longer read (#825).
+- Folders you trusted before this release that contain project plugins will ask for trust again. Review the listed plugin files before you consent (#823).
+- For any hook that needs more than 60 seconds, add a per-hook `timeout` in seconds, from 1 to 600 (#716, #784).
+- Update scripts that read headless `status`, `--max-cost` behavior or exit codes (#765, #795, #1013).
+
+### Added
+- **Multiple windows:** File > New Window, and Open in New Window on any chat. A window that shows a run's chat can approve and stop that run (#669, #682).
+- **`houston://` links and `houston open [dir]`:** open folders, chats and Settings pages from outside the app. A second launch now hands off to the running app (#661).
+- **Changes side panel:**
+  - "This turn", "This chat" and "Working tree" scopes.
+  - Revert a whole file or a single hunk.
+  - Comment on diff lines and send the comments to the agent.
+  - Commit, push, and Suggest message.
+  - Show more of long hunks.
+  - A pull request status chip in the composer (#674, #685, #694, #766).
+- **Dock tabs:** Files and plan review are now dock tabs, the dock remembers its last tab, and View > Reset Layout restores the default panels (#698).
+- **Desktop composer:**
+  - Ctrl+R searches your sent messages.
+  - Large pastes fold into a chip.
+  - Dropped files attach.
+  - Recent folders appear in the folder menu, and you can drag a folder onto the window to open it.
+  - A `!cmd` line runs in a terminal tab (#654, #693, #748).
+- **Message actions:**
+  - Right-click menus on chats and messages.
+  - Retry on the last reply.
+  - Fork from here on any message.
+  - Clickable file paths that open in the file preview (#665, #671, #697).
+- **Usage and cost:**
+  - Timestamps on messages, plus each turn's model, tokens and cost.
+  - Elapsed time and output tokens while a turn runs.
+  - Branch and approval mode in the status bar.
+  - Cost on the usage chip.
+  - `/context` breakdown of what fills the context window.
+  - A Usage view with spend per day and per project.
+  - The provider's rate-limit state (#657, #660, #662, #690, #696, #797, #818).
+- **Finding commands:**
+  - Slash commands match any part of a name and are grouped under headings.
+  - The command palette lists slash commands.
+  - A labeled Commands button, a shortcuts button, key hints, and more tooltips (#641, #644, #667).
+- **Approvals:**
+  - Answer with Y, A or N.
+  - A toast names the rule that "Always allow" saved, with Undo.
+  - Cards show the full request.
+  - Allow with a note.
+  - "2 of 5" counts when several approvals wait.
+  - A list of recent denials.
+  - A confirm step for commands that discard work (#659, #801, #892).
+- **Mode controls:** the approval mode and reasoning effort pickers explain each option, and a badge shows whether shell commands are sandboxed (#638).
+- **Tool rows:**
+  - A running shell command's output streams into its tool row.
+  - Expand or collapse every tool row at once.
+  - Settings to show tool output expanded and to always show reasoning (#680, #689).
+- **Appearance:** chat text size, compact density, code themes and accent color presets (#675, #692).
+- **New Settings pages:**
+  - Customize, for skills, commands, agents and instruction files.
+  - Scheduled Runs, to list, create, pause, run and delete schedules (#676, #691).
+- **MCP servers in Settings:** add from a built-in catalog, browse the official MCP Registry, paste JSON, or import from other tools (#668, #684, #702, #837).
+- **More Settings:**
+  - A fallback models editor.
+  - Install buttons for missing integrations.
+  - A suggested verify command.
+  - A network proxy setting.
+  - A test notification button (#699, #771, #910, #984).
+- **First run and new chats:**
+  - Clickable starter tasks.
+  - A project card.
+  - `/init` writes an `AGENTS.md`.
+  - The Connect panel finds running Ollama and LM Studio servers.
+  - An offer to use an API key found in your environment.
+  - The New worktree choice is remembered (#643, #645, #646, #647, #664).
+- **Agent assistance:**
+  - An optional suggested next message after each turn.
+  - Preview opens when the agent starts a dev server.
+  - The task list is pinned above the composer (#700, #701, #909).
+- **Sidebar and attention:**
+  - Group chats by project folder or date.
+  - Chat labels with per-section label filters.
+  - A note when another chat starts waiting on you.
+  - Optional sounds (#666, #695, #862, #1024).
+- **Help and export:**
+  - Help > Open Logs and Help > Report an Issue (with a reviewed diagnostics summary).
+  - Markdown chat export (#686, #915).
+- **`ultrathink` keyword:** runs a single turn at the highest reasoning level (#620, #625).
+- **Web search without a search key** on Claude API and OpenAI models (#655).
+- **Background work:**
+  - The agent is told when background shells or sessions finish.
+  - New `wait_for` tool.
+  - Subagents can run with `background: true` (#717, #811, #832).
+- **New `browser_session` tool:** a persistent, loopback-only browser for testing the dev server (#805).
+- **Hooks:**
+  - New events: Notification, SessionEnd, SubagentStart, SubagentStop and PostCompact.
+  - A JSON payload on stdin.
+  - Per-hook timeouts (#784, #810).
+- **Skills and commands:**
+  - Agent Skills format skills from `.agents/skills`.
+  - Skills can read their bundled files.
+  - Custom-command frontmatter (`model`, `effort`, `agent`, `allowed-tools`).
+  - `@file` and `` !`cmd` `` context in templates.
+  - Namespaced command folders.
+  - MCP prompts as slash commands.
+  - `/review` targets and `/loop` (#794, #822, #849, #850, #893).
+- **Cost and compaction:**
+  - A hard per-turn cost limit setting.
+  - Compaction threshold as a share of the window or a token count.
+  - Side requests run on a cheaper per-provider small model (#788, #795, #799, #857).
+- **Worktrees and schedules:**
+  - Spawned sessions get their own worktree by default.
+  - Archiving a chat removes its worktree when it is clean and merged.
+  - Scheduled runs can fire while Houston is closed (#791, #793, #846).
+- **Attachments and model output:**
+  - PDFs and images attach only where the model can take them in.
+  - MCP tool results show images and resources.
+  - Reasoning is read from OpenAI-compatible and local models (#790, #798, #802).
+- **Turn receipt:**
+  - Flags shrunk or stale test runs and edits that loosen tests.
+  - Records files changed by shell commands.
+  - The model is told what is still open before it finishes (#708, #744, #781, #792).
+- **Terminal commands:**
+  - `/status`, `/config`, `/feedback`, `/tasks`, `/copy`, `/usage`, `/changes`, `/commit`, `/push`, `/ship`, `/pr`, `/schedule`, `/queue`, `/todos`, `/cd`, `/scorecard` and `/import`.
+  - `/rename`, `/export`, `/delete` and `/permissions`.
+  - `/settings get`, `set` and pages.
+  - `/hooks edit`, `/mcp` verbs and the recommended catalog.
+  - `/login edit`, `remove` and `forget-key`.
+  - `/model refresh` and `/model fallback` (#688, #842, #847, #883, #884, #888, #889, #896, #898, #901, #905, #906, #910, #913, #914, #915, #919).
+- **Terminal composer:**
+  - Shift-Enter for a new line.
+  - Image paste.
+  - Undo, redo and stash.
+  - Deeper vim mode.
+  - Custom keybindings and a `?` shortcut overlay.
+  - Multi-line input while a turn runs, Tab to queue, and saved drafts.
+  - Ctrl-B moves a running command to the background (#656, #841, #895, #907, #917, #921).
+- **Terminal display:**
+  - Transcript viewer (Ctrl-O).
+  - Resume picker with filter and preview.
+  - Screen-reader and reduced-motion modes.
+  - A custom status line.
+  - Colorblind and user themes.
+  - Clickable links (#838, #845, #848, #900, #903).
+- **CLI:**
+  - `houston doctor`, `mcp`, `completion` and `update` subcommands.
+  - `--name`, `--add-dir` and `-w/--worktree`.
+  - Session flags now work in the interactive terminal.
+  - Local and added hosts are offered at first run (#663, #843, #890).
+- **Editor (ACP):**
+  - Slash commands.
+  - Model and effort options.
+  - Session resume, close and delete.
+  - Launch flags.
+  - Token usage on replies.
+  - `--unattended` (#785, #835, #852, #880).
+- **GitHub Action:** `implement` and `task` modes, and inline review comments (#800).
+
+### Fixed
+- **Crashes:**
+  - A one-letter find no longer crashes a long chat.
+  - Hostile file names no longer crash the window.
+  - Deeply nested markdown no longer crashes the window.
+  - A missing model id no longer crashes the window (#648, #687, #723, #809).
+- **Saved data:**
+  - Unreadable settings, credentials and chats are kept instead of overwritten.
+  - A chat running in another Houston process can't be overwritten.
+  - Settings edits are no longer lost or duplicated (#734, #814, #934, #941, #1003, #1010).
+- **Stuck runs:**
+  - Stop ends hung MCP calls, credential lookups and page captures.
+  - A failed save no longer leaves a chat stuck as "running".
+  - `/compact` can be cancelled (#713, #728, #738, #741, #756, #948, #991).
+- **Providers:**
+  - Empty assistant turns no longer break later requests.
+  - Cut streams are retried.
+  - Refusals are reported.
+  - Gemini fallback, blocked-prompt and Vertex-variable issues are fixed.
+  - Environment base URLs are honored (#718, #727, #944, #999, #1000).
+- **MCP:**
+  - A malformed tool list no longer breaks every turn.
+  - Servers reconnect after a 401.
+  - npx servers start on Windows.
+  - Project servers start in the workspace folder.
+  - Each chat stays on its own servers (#712, #735, #932, #1004, #1005).
+- **Edits:**
+  - Indentation and line endings are kept.
+  - Changed lines that look like diff headers are counted.
+  - Notebooks keep their formatting.
+  - `apply_patch` no longer matches part of a line (#715, #726, #939, #1029).
+- **Git and the Changes view:**
+  - Fixes for subfolder projects, non-UTF-8 files, commits mid-merge, push errors, non-ASCII paths and git older than 2.26.
+  - A worktree is no longer broken by another chat's git guard (#722, #725, #729, #736, #920, #1015, #1019).
+- **Worktrees:** work in removed worktrees is kept, and new chats start at the repository root and base their worktree on main (#724, #1014).
+- **Desktop interface:**
+  - Async actions stay on the chat that started them.
+  - The view follows new output.
+  - Approval cards stay in view.
+  - Composer chips survive chat switches (#739, #747, #749, #773, #807, #940, #998).
+- **Multiple windows:** window state, preview panes, notifications and settings now stay correct across windows and reloads (#737, #942, #1011, #1012).
+- **Terminal:**
+  - Input is no longer lost.
+  - Pickers no longer answer on stray keys.
+  - Ctrl-Z and Ctrl-C now behave as expected.
+  - Folder switching respects trust.
+  - Fixes in vim mode (#730, #804, #874, #891, #904, #936, #937, #997, #1007, #1009, #1016, #1017).
+- **Headless, ACP and the TUI:**
+  - Clean shutdown on signals.
+  - ACP frames stay under 64 KiB.
+  - Background shells stop gracefully (#731, #740, #879, #946).
+- **Scheduled runs:**
+  - Results show how each run ended.
+  - The Windows login item and stale pid files work correctly.
+  - Keys stored only in your shell environment are reported.
+  - Deleted folders no longer create failed chats (#759, #938, #1018).
+- **Security:**
+  - File-tool writes are re-checked at write time.
+  - Launchable files open in their folder instead.
+  - UNC deep links are refused.
+  - Push to local remotes is refused.
+  - Git guard plants are caught.
+  - Hidden characters show in approvals (#812, #813, #819, #820, #821, #827, #829, #933, #935, #995, #996, #1022).
+- **Agent loop:**
+  - Fewer false stalls and evidence gaps.
+  - Subagents recover from context overflow.
+  - Compaction no longer overflows the summarizer (#707, #761, #943, #1002, #1021, #1031).
+- **File tools:** no longer hang on FIFOs.
+- **`view_localhost`:** recaptures blank screenshots.
+- **`web_fetch`:** stays fast on deeply nested pages (#952, #1020, #1055).
+- **Draft images:** survive chat switches and restarts.
+- **Git guard answers:** are kept in the transcript (#977, #982).
+- **Accessibility:**
+  - Contrast, focus rings and screen-reader labels.
+  - Keyboard access in the sidebar, Files, side panels and Settings (#779, #787, #789, #806, #816, #872, #873, #876, #877).
+
+### Changed
+- **Performance:**
+  - Long chats open, stream, search and save much faster, and use far less memory (#624, #626, #628, #629, #634, #635, #636, #637, #642, #755, #767, #861, #864, #866, #867, #871).
+  - Faster startup (#630, #640, #710, #859, #868, #869, #875).
+  - Faster tools and git operations (#673, #681, #853, #854, #855, #856, #858, #860).
+  - Smaller app download (#633).
+- **Retries:**
+  - Provider calls wait out network outages for up to 5 minutes.
+  - Houston's own retry handling replaces the SDKs' silent retries.
+  - Local servers and reasoning requests get a longer idle window (#617, #714, #763).
+- **Approvals:**
+  - Commands that wipe databases, volumes or infrastructure now ask.
+  - Prompts say why a command asks in full auto (#677, #887).
+- **Search and fetch:**
+  - `search_files` and `glob` include tracked hidden files such as `.github`.
+  - `web_fetch` converts HTML to markdown (#774, #786, #929).
+- **Context:** compaction keeps your own messages verbatim and respects long-context price tiers. An explicit token threshold can no longer exceed the automatic one (#706, #769, #780, #799).
+- **Resource caps:** language servers, finished shells, checkpoints and in-memory caches are now bounded (#623, #651, #653, #758).
+- **Redaction:** now also masks secrets in INI, TOML, YAML and JSON assignments (#1052).
+- **Notifications:** stay on screen, and clicking one brings Houston forward (#1028).
+- **Images:** a message's attached images show as thumbnails above its bubble (#978).
+- **OpenAI models:** GPT-6.2 Astra and Sol are now seeded, with `gpt-6.2-sol` as the default for new installs (#973).
+- **Welcome screen:** new description (#1045).
+- **Electron:** updated to 45.5.0, with Chromium security fixes (#988, #1054).
+
 ## v0.12.0 - 2026-11-10
 
 Adds Claude Fable 5.2 and gpt-6.1-terra, retries dropped streams, and fixes macOS updates and OpenAI cost estimates.
