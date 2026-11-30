@@ -8,10 +8,11 @@
  *      user's own files — one we hold no stored copy of — is still caught. Kept to
  *      high-precision prefixes only; no entropy guessing, which is noisy on the
  *      code-heavy output agents routinely produce. Shapeless secrets (a hex session
- *      key, a password) are caught by CONTEXT instead: a dotenv-style
- *      `SESSION_SECRET=…` line, as `cat .env`, `env`, or `grep` prints it, has its
- *      value masked when the variable's NAME says it is a secret (see
- *      {@link redactEnvLine}).
+ *      key, a password, an AWS secret access key) are caught by CONTEXT instead: an
+ *      assignment whose key NAME says it is a secret has its value masked, in dotenv /
+ *      shell (`SESSION_SECRET=…`, `export TOKEN="…"`), INI / TOML (`password = …`,
+ *      as in ~/.aws/credentials), YAML (`api_key: …`) and JSON (`"client_secret": "…"`)
+ *      form (see {@link maskAssignmentAt} and {@link redactQuotedPairs}).
  *
  *   2. Known-value redaction. The exact secret strings THIS install holds — provider
  *      API keys, OAuth access/refresh tokens, and custom auth-header values (see
@@ -92,100 +93,249 @@ const PATTERNS: SecretPattern[] = [
   }
 ]
 
-/** A variable name that says its value is a credential. Matched on the upper-cased name. */
+/**
+ * A key name that says its value is a credential. Tested on the normalized name (see
+ * {@link normalizeKeyName}), so `client_secret`, `clientSecret`, `client-secret` and
+ * `CLIENT_SECRET` all read the same. `PWD` and `AUTH` only count as whole words: as
+ * substrings they hit `AUTHOR`, `PWDIR` and the like.
+ */
 const SECRET_NAME =
-  /(SECRET|TOKEN|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|SIGNING_?KEY|ENCRYPTION_?KEY|CREDENTIALS?)/
+  /(SECRET|TOKEN|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|SIGNING_?KEY|ENCRYPTION_?KEY|CREDENTIALS?|(?:^|_)(?:PWD|AUTH)(?:_|$))/
 
 /**
  * Names that mention a secret but hold something else about it: where it lives, how
- * long it lasts, what it is called (`TOKEN_URL`, `JWT_SECRET_FILE`, `TOKEN_TTL`).
+ * long it lasts, what it is called (`TOKEN_URL`, `JWT_SECRET_FILE`, `TOKEN_TTL`), or a
+ * form field / message / setting about it (`passwordField`, `passwordHint`, `authMethods`).
  */
 const NOT_A_SECRET_VALUE =
-  /_(URL|URI|ENDPOINT|HOST|PORT|PATH|FILE|DIR|TTL|EXPIRY|EXPIRES|EXPIRES_IN|HEADER|NAME|TYPE|LENGTH|ALGORITHM|ALG|MODE|ENABLED|REGION|ID)$/
+  /_(URL|URI|ENDPOINT|HOST|PORT|PATH|FILE|DIR|TTL|EXPIRY|EXPIRES|EXPIRES_IN|HEADER|NAME|TYPE|LENGTH|ALGORITHM|ALG|MODE|ENABLED|REGION|ID|REF|FIELD|LABEL|PLACEHOLDER|HINT|PROMPT|MESSAGE|ERROR|INPUT|METHOD|METHODS|PROVIDER|SCHEME|STRATEGY|STATUS|SOURCE|PROCESS)$/
+
+/** Words that make a TOKEN/PASSWORD name about counting or policy (`max_tokens`, `tokenizer`). */
+const NOT_A_SECRET_WORD = /(?:^|_)(?:TOKENS|TOKENIZER|TOKENIZERS|COUNT|LIMIT|USAGE|MAX|MIN|BUDGET|POLICY)(?:_|$)/
+
+/** Shell variables whose names collide with the secret words: `env` prints the working directory as `PWD=`. */
+const SHELL_VARIABLES = new Set(['PWD', 'OLDPWD'])
+
+/** `clientSecret` / `client-secret` / `client.secret` → `CLIENT_SECRET`. */
+const normalizeKeyName = (name: string): string =>
+  name
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[.-]/g, '_')
+    .toUpperCase()
+
+function isSecretName(name: string): boolean {
+  if (SHELL_VARIABLES.has(name)) return false
+  const key = normalizeKeyName(name)
+  return SECRET_NAME.test(key) && !NOT_A_SECRET_VALUE.test(key) && !NOT_A_SECRET_WORD.test(key)
+}
+
+/** Values that stand in for a secret rather than being one: `changeme`, `xxx`, `<token>`, booleans. */
+const PLACEHOLDER_VALUE =
+  /^(?:change[_-]?(?:me|it|this)|replace[_-]?me|todo|tbd|fixme|placeholder|example|dummy|redacted|secret|password|token|none|null|nil|undefined|true|false|yes|no|on|off|x+|\*+|\.+|-+|_+|#+|<[^<>]*>)$/i
 
 /**
- * What may precede the name on the line: an optional `grep`-style `path:` / `path:12:` /
- * `12:` / `12-` prefix, indentation, and `export `. Tested only against the short text
- * before the name, anchored at both ends.
+ * True when an assigned value is clearly not a literal secret, whatever the syntax:
+ * empty, a reference to something else (`$VAR`, `${VAR}`, `{{ .Values.x }}`, `%(x)s`),
+ * already masked by a format rule, a placeholder, a version number, or a URL that
+ * carries no credentials.
  */
-const ASSIGNMENT_PREFIX = /^(?:[^\s:=]+:)?(?:\d+[:-])?[ \t]*(?:export[ \t]+)?$/
+function isNotASecret(value: string): boolean {
+  if (!value || value.includes('[redacted:')) return true
+  if (/^(?:\$|\{\{|%\(|<%)/.test(value)) return true
+  if (PLACEHOLDER_VALUE.test(value) || /^(.)\1+$/.test(value)) return true
+  // Stand-ins written into docs, fixtures and already-scrubbed logs.
+  if (/redacted|placeholder|change[_-]?me|goes[_-]?here|^your[_-]/i.test(value)) return true
+  // A version or version range, as package.json pins a dependency (`"next-auth": "^4.24.0"`).
+  if (/^(?:[~^]|[<>]=?|=)?v?\d+(?:\.\d+){1,2}(?:[-+][\w.]+)?(?:\s|$)/.test(value)) return true
+  // A path to a file (`GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json`): the file holds
+  // the secret, the path does not. Base64 has no `.`, so a secret can't end in an extension.
+  if (/^(?:~|\.{1,2})?\/\S*\.[A-Za-z0-9]{1,5}$/.test(value)) return true
+  const url = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/.exec(value)
+  return url !== null && !url[1].includes('@')
+}
+
+/**
+ * Shortest value masked in a config-file or JSON assignment. Those syntaxes collide
+ * with code (`token: string`, `password: z.string()`), so short values are left alone;
+ * the plain dotenv `NAME=value` form keeps masking every non-empty value.
+ */
+const MIN_ASSIGNED_SECRET_LEN = 8
+
+/**
+ * A config value, quoted or not, that names something rather than being a secret: an
+ * identifier with no digit (`string`, `hashedPassword`, an enum mirror like
+ * `TOKEN_EXPIRED: "TOKEN_EXPIRED"`), or a property chain (`process.env.API_KEY`,
+ * `caps.auth?.terminal`, `"options.credentials"`). A JWT is three dotted segments too,
+ * so `eyJ…` is exempt. Generated secrets almost always carry a digit or a symbol.
+ */
+const isIdentifierLike = (value: string): boolean =>
+  /^[A-Za-z_$][A-Za-z_$]*$/.test(value) ||
+  (/^[A-Za-z_$][\w$]*(?:[?!]?\.[A-Za-z_$][\w$]*)+$/.test(value) && !value.startsWith('eyJ'))
+
+/** A bare (unquoted) config value that reads as code or data rather than a secret. */
+function isBareNotASecret(value: string): boolean {
+  if (value.length < MIN_ASSIGNED_SECRET_LEN || isIdentifierLike(value)) return true
+  // Several tokens, calls, indexing, object/array literals and generics: `await getToken()`,
+  // `z.string()`, `os.environ["X"]`, `[a, b]`, `Promise<string>`.
+  if (/[\s()[\]{}<>]/.test(value) || /[,;]$/.test(value)) return true
+  // Numbers, relative and home paths, and YAML aliases/anchors.
+  return /^[+-]?\d+(?:\.\d+)?$/.test(value) || /^(?:~|\.\.?)\//.test(value) || /^[*&][\w-]+$/.test(value)
+}
+
+/**
+ * A quoted config value that is too short, names something (see {@link isIdentifierLike}),
+ * or holds whitespace or non-ASCII text: such a string is a message or label
+ * (`'Password is required'`, a translated error) far more often than a passphrase.
+ */
+const isQuotedNotASecret = (value: string): boolean =>
+  value.length < MIN_ASSIGNED_SECRET_LEN || /[\s\u0080-￿]/.test(value) || isIdentifierLike(value)
+
+/**
+ * What may precede the key on the line: an optional `grep`-style `path:` / `path:12:` /
+ * `12:` / `12-` prefix, indentation, and `export ` or a YAML list `- `. Tested only
+ * against the short text before the key, anchored at both ends.
+ */
+const ASSIGNMENT_PREFIX = /^(?:[^\s:=]+:)?(?:\d+[:-])?[ \t]*(?:export[ \t]+|-[ \t]+)?$/
+
+/** Longest key name considered, and the widest gap of alignment spaces before `=` / `:`. */
+const MAX_KEY_LEN = 128
+const MAX_KEY_GAP = 64
 
 const isIdentChar = (c: number): boolean =>
   (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
+const isKeyChar = (c: number): boolean => isIdentChar(c) || c === 45 || c === 46
+const isBlank = (ch: string | undefined): boolean => ch === ' ' || ch === '\t'
 
 /**
- * Mask the value of one dotenv-style `NAME=value` line, as a dotenv file, `env` /
- * `printenv`, a shell `export`, or `grep -n` prints it, when the NAME says it is a
- * secret. The name stays visible, so the agent can still say which variable holds the
- * secret and in which file. No spaces around `=`: that is the dotenv and shell shape,
- * and it keeps `token = get_token()` style code out. Left alone: empty values,
- * references to another variable (`$OTHER`, `${OTHER}`), values already masked by a
- * format rule, and code-shaped right-hand sides (`TOKEN=get_token()`).
+ * Try to mask the value of the assignment whose separator (`=` or `:`) sits at `sep`.
+ * Returns the rewritten line, or null when this is not a secret-named assignment.
  *
- * Parsed by hand rather than with one line regex: tool output can carry megabyte-long
- * lines, and a single regex over prefix, name, value and comment backtracks badly on
- * them. Every step here is linear in the line.
+ * Two shapes, with different value rules:
+ *  - dotenv / shell: `NAME=value` with no spaces around `=` and an identifier name, as
+ *    a dotenv file, `env` / `printenv`, a shell `export`, or `grep -n` prints it. That
+ *    shape is unambiguous, so every non-empty literal value is masked
+ *    (`[redacted:env-secret]`).
+ *  - config files: INI / TOML `key = value`, YAML `key: value`, Java properties
+ *    `a.b.password=value`. These collide with code (`authToken = await getToken()`,
+ *    `token: string`), so a value must also look like a literal secret: at least
+ *    {@link MIN_ASSIGNED_SECRET_LEN} long and not code-, name- or message-shaped (see
+ *    {@link isBareNotASecret} and {@link isQuotedNotASecret}). Masked as
+ *    `[redacted:config-secret]`.
+ * The key stays visible either way, so the agent can still say which setting holds the
+ * secret and where.
  */
-function redactEnvLine(line: string): string {
-  const eq = line.indexOf('=')
-  if (eq <= 0) return line
-  let start = eq
-  while (start > 0 && isIdentChar(line.charCodeAt(start - 1))) start--
-  const name = line.slice(start, eq)
-  const first = name.charCodeAt(0)
-  if (!name || (first >= 48 && first <= 57)) return line
-  const upper = name.toUpperCase()
-  if (!SECRET_NAME.test(upper) || NOT_A_SECRET_VALUE.test(upper)) return line
+function maskAssignmentAt(line: string, sep: number): string | null {
+  let end = sep
+  while (end > 0 && sep - end < MAX_KEY_GAP && isBlank(line[end - 1])) end--
+  let start = end
+  while (start > 0 && end - start <= MAX_KEY_LEN && isKeyChar(line.charCodeAt(start - 1))) start--
+  if (end - start > MAX_KEY_LEN) return null
+  const name = line.slice(start, end)
+  if (!/^[A-Za-z_]/.test(name) || !isSecretName(name)) return null
   const prefix = line.slice(0, start)
-  if (!ASSIGNMENT_PREFIX.test(prefix)) return line
+  if (!ASSIGNMENT_PREFIX.test(prefix)) return null
 
-  let rest = line.slice(eq + 1)
+  let rest = line.slice(sep + 1)
   const cr = rest.endsWith('\r') ? '\r' : ''
   if (cr) rest = rest.slice(0, -1)
+  // YAML needs a space after `:` (`a:b` is a scalar, `host:port`); `==`, `=>`, `:=` are code.
+  if (line[sep] === ':' ? rest !== '' && !isBlank(rest[0]) : rest[0] === '=' || rest[0] === '>') return null
+  let lead = 0
+  while (lead < rest.length && isBlank(rest[lead])) lead++
+  const strict = line[sep] === '=' && end === sep && lead === 0 && !/[.-]/.test(name)
+  rest = rest.slice(lead)
+
   let raw: string
   const q = rest[0]
   const close = q === '"' || q === "'" ? rest.indexOf(q, 1) : -1
   if (close > 0) {
     raw = rest.slice(0, close + 1)
   } else {
-    // A ` #` (whitespace, then #) starts a trailing comment; a bare `#` is part of the value.
+    // A ` #` (whitespace, then #) starts a trailing comment, and in a config file so does
+    // ` ;` (INI); a bare `#` is part of the value.
     let comment = -1
     for (let k = rest.indexOf('#'); k > 0; k = rest.indexOf('#', k + 1)) {
-      const before = rest[k - 1]
-      if (before === ' ' || before === '\t') {
+      if (isBlank(rest[k - 1])) {
         comment = k
         break
+      }
+    }
+    if (!strict) {
+      for (let k = rest.indexOf(';'); k > 0 && (comment < 0 || k < comment); k = rest.indexOf(';', k + 1)) {
+        if (isBlank(rest[k - 1])) {
+          comment = k
+          break
+        }
       }
     }
     raw = (comment < 0 ? rest : rest.slice(0, comment)).trimEnd()
   }
   const tail = rest.slice(raw.length)
   const value = (close > 0 ? raw.slice(1, -1) : raw).trim()
-  if (!value || value.startsWith('$') || value.includes('[redacted:')) return line
-  if (/^[A-Za-z_][\w.]*\(/.test(value)) return line
-  return `${prefix}${name}=${marker('env-secret')}${tail}${cr}`
-}
-
-/** Apply {@link redactEnvLine} to every line of `text`. */
-function redactEnvAssignments(text: string): string {
-  if (!text.includes('=')) return text
-  const lines = text.split('\n')
-  let changed = false
-  for (let i = 0; i < lines.length; i++) {
-    const next = redactEnvLine(lines[i])
-    if (next !== lines[i]) {
-      lines[i] = next
-      changed = true
-    }
+  if (isNotASecret(value)) return null
+  if (strict) {
+    if (/^[A-Za-z_][\w.]*\(/.test(value)) return null
+  } else if (close > 0 ? isQuotedNotASecret(value) : isBareNotASecret(value)) {
+    return null
   }
-  return changed ? lines.join('\n') : text
+  const label = strict ? 'env-secret' : 'config-secret'
+  return `${prefix}${line.slice(start, sep + 1 + lead)}${marker(label)}${tail}${cr}`
 }
 
-/** Replace every well-known secret FORMAT, and every secret-named env value, in `text`. */
+/**
+ * Mask the value of one secret-named assignment line (see {@link maskAssignmentAt}).
+ * Left alone: empty values, references to another variable (`$OTHER`, `${OTHER}`),
+ * placeholders, values already masked by a format rule, and code-shaped right-hand
+ * sides (`TOKEN=get_token()`, `password: z.string()`).
+ *
+ * Parsed by hand rather than with one line regex: tool output can carry megabyte-long
+ * lines, and a single regex over prefix, name, value and comment backtracks badly on
+ * them. Only the first `=` and the first few `:` are tried (a valid prefix holds at most
+ * two colons), and every step is linear in the line.
+ */
+function redactAssignmentLine(line: string): string {
+  const eq = line.indexOf('=')
+  const limit = eq < 0 ? line.length : eq
+  let colons = 0
+  for (let k = line.indexOf(':'); k > 0 && k < limit && colons < 4; k = line.indexOf(':', k + 1)) {
+    colons++
+    const masked = maskAssignmentAt(line, k)
+    if (masked !== null) return masked
+  }
+  if (eq > 0) return maskAssignmentAt(line, eq) ?? line
+  return line
+}
+
+/**
+ * A quoted key and quoted string value, as JSON, a Python dict or a quoted YAML key
+ * prints them (`"client_secret": "…"`, `{'password': '…'}`), anywhere on a line, so
+ * single-line JSON from an API or `jq -c` is covered too. Bounded so a long line can't
+ * make it backtrack: keys up to 128 chars, values up to 4096.
+ */
+const QUOTED_PAIR = /(["'])([A-Za-z_][\w.-]{0,127})\1([ \t]*:[ \t]*)(["'])((?:\\.|(?!\4)[^\\\n]){1,4096})\4/g
+
+function redactQuotedPairs(text: string): string {
+  if (!text.includes('"') && !text.includes("'")) return text
+  return text.replace(QUOTED_PAIR, (match, kq: string, name: string, sep: string, vq: string, value: string) =>
+    !isSecretName(name) || isNotASecret(value) || isQuotedNotASecret(value)
+      ? match
+      : `${kq}${name}${kq}${sep}${vq}${marker('config-secret')}${vq}`
+  )
+}
+
+/** Apply {@link redactQuotedPairs}, then {@link redactAssignmentLine} to every line of `text`. */
+function redactAssignments(text: string): string {
+  if (!text.includes('=') && !text.includes(':')) return text
+  const lines = redactQuotedPairs(text).split('\n')
+  for (let i = 0; i < lines.length; i++) lines[i] = redactAssignmentLine(lines[i])
+  return lines.join('\n')
+}
+
+/** Replace every well-known secret FORMAT, and every secret-named assigned value, in `text`. */
 function redactPatterns(text: string): string {
   let out = text
   for (const { label, re } of PATTERNS) out = out.replace(re, marker(label))
-  return redactEnvAssignments(out)
+  return redactAssignments(out)
 }
 
 /**
@@ -266,6 +416,12 @@ export function redactSecrets(text: string, knownValues: readonly string[] = [])
  * refuses the call when a credential is present, so a compromised or prompt-injected
  * agent can't exfiltrate a key by pasting it into a request. Redaction protects the
  * INBOUND direction (tool results → model/UI/disk); this protects the OUTBOUND one.
+ *
+ * The context-based assignment rules (`password = …`, `"client_secret": "…"`) are
+ * deliberately NOT applied here. They judge a value by the key beside it, and a request
+ * body or memory note legitimately carries keys like `token` or `password` (an OAuth
+ * form, a login API call, a note about a config file); refusing those would break real
+ * work, while the formats and stored values above stay high-precision.
  */
 export function findSecret(text: string, knownValues: readonly string[] = []): string | null {
   if (!text) return null
