@@ -2,7 +2,7 @@ import type { McpServerConfig, McpServerStatus } from '@shared/types'
 import { mcpEnvScope, mcpHeaderScope } from '@shared/types'
 
 export type { McpServerStatus }
-import { parseElicitationFields, type McpImageOptions } from '@shared/mcp'
+import { parseElicitationFields, remoteMcpUrlProblem, type McpImageOptions } from '@shared/mcp'
 import { builtinToolNames, type ToolContext, type ToolDef } from '../agent/tools'
 import { presentUntrusted, presentUntrustedInline, untrustedPreamble } from '../agent/untrusted'
 import { getMcpOAuth, getSecretHeaders, setMcpOAuth } from '../agentHost'
@@ -324,6 +324,17 @@ async function connectServer(c: McpServerConfig): Promise<Outcome> {
     }
   }
   if (existing) existing.client.close()
+  // A remote URL that can't work (no scheme, not http/https) fails here with a plain
+  // reason instead of reaching fetch, whose own error ("Failed to parse URL from …")
+  // doesn't say what to fix. Settings, project config and hand edits all land here.
+  const urlProblem = transport === 'stdio' ? null : remoteMcpUrlProblem(c.url ?? '')
+  if (urlProblem) {
+    return {
+      kind: 'failed',
+      status: { id: c.id, state: 'error', error: urlProblem },
+      warn: `MCP server "${c.id}" failed to connect: ${urlProblem}`
+    }
+  }
   const failed = recentFailures.get(connKey)
   if (failed && failed.key === key && Date.now() - failed.at < MCP_RETRY_BACKOFF_MS) return failed.outcome
   recentFailures.delete(connKey)

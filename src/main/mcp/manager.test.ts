@@ -1665,6 +1665,20 @@ describe('mcp manager: notices for servers that are down', () => {
   const server = (id: string, over: Partial<McpServerConfig> = {}): McpServerConfig =>
     cfg({ id, name: id, command: id, ...over })
 
+  it('says a remote URL needs http:// or https:// and never tries to connect to it', async () => {
+    const created = vi.fn(() => new McpHttpClient(okHttpFetch()))
+    _setMcpHttpClientFactory(created)
+    const told: string[] = []
+    await getMcpToolDefs([cfg({ id: 'example', transport: 'http', command: '', url: 'example.com/mcp' })], 'run-url', {
+      noticeKey: 'conv-url',
+      onNotice: (m) => told.push(m)
+    })
+    expect(told).toEqual([
+      `MCP server "example" isn't available (the URL must start with http:// or https://). Its tools are off for this turn.`
+    ])
+    expect(created).not.toHaveBeenCalled()
+  })
+
   it('names a failed server once per conversation, not on every turn', async () => {
     useFactory(failingSpawn())
     const told: string[] = []
