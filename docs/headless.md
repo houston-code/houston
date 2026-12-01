@@ -43,7 +43,7 @@ Houston -i   # /resume picks up the same conversation
 Flags: `-C, --cwd <dir>` (project folder, default the current directory),
 `--provider <id>` / `--model <id>` (default: your default model), `--approval
 <plan|ask|auto-edit|full-auto>` (default `plan`), `--on-approval
-<allow|deny|fail>` (below), `--allow-shell-network` (below), `--json`,
+<allow|deny|fail>` (below), `--allow-shell-network` and `--allow-unconfined-shell` (below), `--json`,
 `--continue` (resume the most recent session in the folder), `--resume <id>`
 (resume a specific one).
 Assistant text streams to stdout, tool activity (plus a one-line token/cost
@@ -194,6 +194,20 @@ auto-approves), `allow` approves it, and `fail` refuses it and exits non-zero so
 a script can tell the run needed more than it was granted. The default is
 `deny`, except under `full-auto` (which already opts into everything) where it
 is `allow`; an unrecognized value is treated as `deny`.
+
+**No sandbox on this host.** Where the OS sandbox can't confine shell commands
+(Windows; Linux without a working bubblewrap, which includes a stock Ubuntu 24.04
+or later and Docker containers, see
+[Sandboxing: Linux](sandboxing.md#linux-bubblewrap-and-apparmors-user-namespace-restriction)),
+every shell command is a gated call, and a headless run **refuses it, even under
+`full-auto`**, unless you also pass `--allow-unconfined-shell`. With that flag and
+`--on-approval allow` (the `full-auto` default), each one runs **unconfined, with your
+full user access**: use it only where something else contains the run (a throwaway
+VM or container). Either way the run says which on stderr before it starts, in text
+and `--json` mode alike, with the cause and fix when Houston knows them. The `--json`
+init line carries `"sandbox":{"backend":"unsandboxed","enforced":false,"reason":{…}}`
+(and `"allowUnconfinedShell":true` with the flag), so a harness can check before
+reading on. Run `houston doctor` to check a machine before scheduling runs on it.
 
 **Shell network.** Shell commands run in a sandbox that can read your whole
 filesystem, so their network is bounded. Under `full-auto` they reach the network from

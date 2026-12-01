@@ -9,7 +9,7 @@ confinement that isn't there.
 | Platform | Backend | Confined? | Mechanism |
 |----------|---------|-----------|-----------|
 | macOS | Seatbelt | Yes | `sandbox-exec` with a generated profile |
-| Linux | bubblewrap | Yes (when `bwrap` is usable) | unprivileged user namespace |
+| Linux | bubblewrap | Yes (when `bwrap` is usable; **not** on a stock Ubuntu 24.04+ host, see [below](#linux-bubblewrap-and-apparmors-user-namespace-restriction)) | unprivileged user namespace |
 | Windows | none | **No** | runs unconfined; consent-gated (see below) |
 
 Code: [`src/main/sandbox/`](../src/main/sandbox/): `select.ts` (backend choice + honest
@@ -109,6 +109,90 @@ Seatbelt API that `sandbox-exec` wraps (`sandbox_init`, also deprecated) from a 
 helper, or running commands in a lightweight Linux VM through Apple's Virtualization
 framework and confining them there with bubblewrap, at the cost of a VM per workspace
 and a Linux toolchain instead of the host's.
+
+## Linux: bubblewrap and AppArmor's user-namespace restriction
+
+bubblewrap builds its sandbox from an unprivileged user namespace. Ubuntu 23.10 added an
+AppArmor switch that restricts those, and it is **on by default from Ubuntu 24.04**
+(`kernel.apparmor_restrict_unprivileged_userns=1`). With it on, `bwrap` starts but can't
+finish setting up its network namespace:
+
+```text
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+```
+
+So on a stock Ubuntu 24.04 or later host **Houston's shell sandbox confines nothing**
+until you change one of the two settings below. Houston probes for this at startup and
+never claims confinement it doesn't have:
+
+- `houston doctor` (and `/doctor`, `/status`) reports the shell sandbox as
+  `NOT enforced`, names the cause (AppArmor's restriction, bubblewrap not installed,
+  user namespaces switched off, or running in a container), and gives the fix.
+- The app shows **No sandbox** beside the approval mode, with the cause and fix on
+  hover, and asks before every shell command, full auto included.
+- A headless run (`houston -p`) refuses unconfined shell commands, `--full-auto`
+  included, and says so on stderr with the cause and fix. Only
+  `--allow-unconfined-shell` (with `--full-auto` or `--on-approval allow`) lets them
+  run, after a loud warning. Its `--json` init line carries a `sandbox` object
+  (`enforced: false`, plus `reason`).
+
+Check your host with:
+
+```bash
+cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns   # 1 = restricted
+bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-net --die-with-parent /bin/sh -c 'echo ok'
+```
+
+Pick one fix, then restart Houston (the probe runs once per process).
+
+**Option 1 (recommended): an AppArmor profile that lets `bwrap` create user namespaces.**
+This is how Ubuntu itself handles programs that need them (browsers, Flatpak), and newer
+Ubuntu releases ship such profiles. Create `/etc/apparmor.d/bwrap`:
+
+```text
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}
+```
+
+and load it with `sudo apparmor_parser -r /etc/apparmor.d/bwrap`. It persists across
+reboots. *Cost:* the restriction stays on for every other program, but any local
+process can now run `/usr/bin/bwrap` to get a user namespace, so it reopens part of the
+kernel attack surface the restriction exists to shrink, through that one binary. The
+profile matches only `/usr/bin/bwrap`; Houston runs the first `bwrap` on an absolute
+`PATH` entry, so keep that the distribution's package.
+
+**Option 2: turn the restriction off.**
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+# keep it after a reboot:
+echo 'kernel.apparmor_restrict_unprivileged_userns=0' | sudo tee /etc/sysctl.d/60-apparmor-userns.conf
+```
+
+*Cost:* every unprivileged program can create user namespaces again, as on Ubuntu 22.04
+and most other distributions. Several Linux local privilege-escalation bugs have needed
+one, which is why Ubuntu added the switch. Simpler than option 1, broader in effect.
+Houston's own CI does this on its throwaway `linux-sandbox` runner
+(`.github/workflows/ci.yml`).
+
+Other cases the probe reports:
+
+- **bubblewrap not installed:** `sudo apt install bubblewrap` (or your distribution's
+  package).
+- **User namespaces switched off** (`kernel.unprivileged_userns_clone=0` on older
+  Debian kernels, or `user.max_user_namespaces=0`): turn them back on with `sysctl`.
+- **Inside a container** (Docker, Podman): the container runtime's seccomp profile
+  blocks the namespaces bubblewrap needs, and fixing the host's AppArmor doesn't
+  change that. Run Houston on the host, or treat the container as the sandbox and
+  approve commands with that in mind. Loosening the container's seccomp or AppArmor
+  confinement to let bubblewrap work weakens the container itself, so Houston doesn't
+  suggest it.
 
 ## File tools: containment that holds while a shell runs (all backends)
 

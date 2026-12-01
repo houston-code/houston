@@ -37,7 +37,10 @@ function startCli(model: SoakModel, workspace: string): CliSession {
       approvalPolicy: 'full-auto'
     })
   )
-  const child = spawn(process.execPath, [CLI, '--json', '--input-format', 'stream-json', '--full-auto', '--cwd', workspace], {
+  // --allow-unconfined-shell: on a runner where bubblewrap can't confine (most Linux CI),
+  // the soak's shell commands must still run; a headless run refuses them otherwise.
+  const args = [CLI, '--json', '--input-format', 'stream-json', '--full-auto', '--allow-unconfined-shell', '--cwd', workspace]
+  const child = spawn(process.execPath, args, {
     cwd: workspace,
     env: { ...process.env, HOUSTON_DATA_DIR: dataDir, HOUSTON_NO_UPDATE_CHECK: '1' },
     windowsHide: true

@@ -43,8 +43,10 @@ Out of scope:
 ## Defaults
 
 A fresh install starts in **full auto** where the OS sandbox exists: macOS, and Linux
-where bubblewrap is installed and unprivileged user namespaces are allowed. Everywhere
-else (Windows, or Linux without a usable bubblewrap) it starts in **ask**. The choice is
+where bubblewrap is installed and unprivileged user namespaces are allowed (not the
+default on Ubuntu 24.04 and later; see
+[Sandboxing: Linux](sandboxing.md#linux-bubblewrap-and-apparmors-user-namespace-restriction)).
+Everywhere else (Windows, or Linux without a usable bubblewrap) it starts in **ask**. The choice is
 made by `freshInstallApprovalPolicy` in
 [`src/shared/defaults.ts`](../src/shared/defaults.ts) from the selected sandbox
 backend's own report of whether it confines. An existing install keeps its saved mode.
