@@ -667,7 +667,13 @@ jobs:
   alert:
     # `plan` and `warm-caches` are listed for the push run, where nothing else reports them: a
     # cache refresh that fails after a merge would otherwise turn the run red and tell no one.
-    # `abandoned` is a warm-caches leg that never got a runner: see alert-on-failure.yml.
+    # `abandoned` is a matrix leg that never got a runner (see alert-on-failure.yml), and it
+    # alerts for every job here except `warm-caches`. A cache refresh whose macOS leg the
+    # hosted pool never picked up breaks nothing (the next packaging run starts with a cold
+    # cache), and the pool runs out often enough that alerting on it buried real breakage.
+    # A warm-caches leg that ran and failed still alerts through `failure`. Each other job is
+    # named on its own so a new one is not silently exempted; alert-callers-workflow.test.ts
+    # checks that every need but warm-caches is covered.
     needs: [test, linux-sandbox, build, plan, warm-caches]
     if: >-
       always() && (github.event_name == 'push' || github.event_name == 'schedule')
@@ -677,7 +683,10 @@ jobs:
       issues: write
     with:
       workflow: ${{ github.event_name == 'schedule' && 'CI nightly' || 'CI on main' }}
-      failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'abandoned') }}
+      failed: >-
+        ${{ contains(needs.*.result, 'failure')
+        || needs.test.result == 'abandoned' || needs.linux-sandbox.result == 'abandoned'
+        || needs.build.result == 'abandoned' || needs.plan.result == 'abandoned' }}
 
   # Silent-clobber guard. A PR branched off an out-of-date main can, when merged,
   # delete files and revert code that landed while it was open — and CI does not
