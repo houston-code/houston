@@ -275,6 +275,10 @@ Each model round's text is written once that round has finished.
   with `--on-approval allow` is an "Allow once", so the command runs without network.
   Pass `--allow-shell-network` to let shell commands reach the network for the run
   under any policy (see "Shell sandbox and network").
+- **No sandbox.** Where the OS sandbox can't confine shell commands (Windows, or Linux
+  where bubblewrap is missing or blocked), a headless run refuses them, `--full-auto`
+  included. `--allow-unconfined-shell` lets them run unconfined, after a warning (see
+  "Shell sandbox and network").
 
 #### Prompt from stdin
 
@@ -4055,7 +4059,7 @@ default.
 | --- | --- |
 | macOS | Seatbelt (`sandbox-exec`) |
 | Linux | bubblewrap (an unprivileged user namespace), when it works on the host. Not on a stock Ubuntu 24.04 or later: see below. |
-| Windows | none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never silently auto-approves one (a headless `--full-auto` run approves them with a warning). |
+| Windows | none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never auto-approves one: a headless run refuses them unless you pass `--allow-unconfined-shell`. |
 
 Where shell commands run unconfined, every approval for one says so, in the app, the
 terminal, and an editor, next to any other warning that applies (such as a command that
@@ -4079,12 +4083,12 @@ The app's **No sandbox** badge shows the same on hover. The two fixes for Ubuntu
 Restart Houston after either. The full steps, including the profile to paste, are in
 `docs/sandboxing.md` in the Houston repository.
 
-A headless run that auto-approves gated calls (`houston -p --full-auto`, or
-`--on-approval allow`) on a host with no working sandbox runs each shell command
-unconfined: it prints a warning saying so on stderr before the run starts, with the
-cause and fix, and its `--json` init line carries `sandbox` with `enforced: false`.
-With `--on-approval deny` (the default outside full auto) or `fail`, those commands
-are refused instead.
+A headless run (`houston -p`) on a host with no working sandbox **refuses shell
+commands**, even under `--full-auto`, and says so on stderr before the run starts, with
+the cause and fix. To run them anyway, unconfined and with your full user access, pass
+`--allow-unconfined-shell` together with `--full-auto` (or `--on-approval allow`); the
+run then prints a loud warning instead. Its `--json` init line carries `sandbox` (with
+`enforced: false`) and `allowUnconfinedShell`.
 
 The structured file tools stay confined to the project on every platform.
 

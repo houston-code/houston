@@ -158,6 +158,8 @@ export interface HeadlessInit {
    * means approved shell commands run with the user's full access.
    */
   sandbox?: SandboxStatus
+  /** `--allow-unconfined-shell` was passed: unconfined shell commands may be auto-approved. */
+  allowUnconfinedShell?: boolean
 }
 
 /**
@@ -260,6 +262,13 @@ export interface HeadlessOptions extends SessionFlags {
    * answers the network consent too.
    */
   allowShellNetwork: boolean
+  /**
+   * `--allow-unconfined-shell`: on a host where the OS sandbox can't confine shell
+   * commands, let `--on-approval allow` approve them anyway, so each runs with the
+   * user's full access. Without it those commands are refused even under full-auto:
+   * an unattended run never runs unconfined shell by default.
+   */
+  allowUnconfinedShell?: boolean
   json: boolean
   /** `--continue`: resume the most recent session in this folder (script → take over). */
   continueSession: boolean
@@ -328,6 +337,7 @@ export const HEADLESS_FLAGS = new Set([
   '--full-auto',
   '--on-approval',
   '--allow-shell-network',
+  '--allow-unconfined-shell',
   '--json',
   '--effort',
   '--max-turns',
@@ -390,6 +400,7 @@ export function parseHeadlessArgs(
   let approvalPolicy: ApprovalPolicy = 'plan'
   let onApproval: HeadlessApprovalMode | undefined
   let allowShellNetwork = false
+  let allowUnconfinedShell = false
   let json = false
   let continueSession = false
   let resumeId: string | undefined
@@ -491,6 +502,10 @@ export function parseHeadlessArgs(
       // that wrote `=true` learns that it didn't.
       if (argv[i].includes('=')) bad('--allow-shell-network takes no value; pass it on its own')
       else allowShellNetwork = true
+    } else if (name === '--allow-unconfined-shell') {
+      // A bare switch, like --allow-shell-network: a value form never grants it.
+      if (argv[i].includes('=')) bad('--allow-unconfined-shell takes no value; pass it on its own')
+      else allowUnconfinedShell = true
     } else if (name === '--json') {
       json = true
     } else if (name === '--no-memory') {
@@ -529,6 +544,7 @@ export function parseHeadlessArgs(
     // policy picks: full-auto keeps auto-approving, the gating policies deny.
     onApproval: onApproval ?? (approvalPolicy === 'full-auto' ? 'allow' : 'deny'),
     allowShellNetwork,
+    ...(allowUnconfinedShell ? { allowUnconfinedShell } : {}),
     json,
     continueSession,
     resumeId,
@@ -816,14 +832,15 @@ function schemaCorrectionNote(errors: string[]): ChatMessage {
 }
 
 /**
- * The stderr warning for a headless run whose shell commands would run unconfined (no
- * OS sandbox on this host), or null when there is nothing to warn about: a read-only
- * (plan) run runs no shell, and with `--on-approval deny`/`fail` every unconfined
- * command is refused rather than run (that gets a one-line note instead). Exported for tests.
+ * The stderr warning for a headless run on a host whose OS sandbox can't confine shell
+ * commands, or null when there is nothing to say: a read-only (plan) run runs no
+ * shell. Every shell command is then a gated call. With `--on-approval allow` they are
+ * refused unless `--allow-unconfined-shell` opts in, and then each runs with the
+ * user's full access; with `deny`/`fail` they are refused. Exported for tests.
  */
 export function unconfinedShellWarning(
   sandbox: SandboxStatus,
-  opts: Pick<HeadlessOptions, 'approvalPolicy' | 'onApproval'>
+  opts: Pick<HeadlessOptions, 'approvalPolicy' | 'onApproval' | 'allowUnconfinedShell'>
 ): string | null {
   if (sandbox.enforced || opts.approvalPolicy === 'plan') return null
   const why = sandbox.reason ? `${sandbox.reason.summary}.` : `No OS sandbox is available on this host (${sandbox.backend}).`
@@ -831,8 +848,15 @@ export function unconfinedShellWarning(
   if (opts.onApproval !== 'allow') {
     return `· no OS sandbox on this host, so shell commands are refused (--on-approval ${opts.onApproval}). ${why}\n`
   }
+  if (!opts.allowUnconfinedShell) {
+    return (
+      'warning: no OS sandbox on this host, so shell commands will be refused.\n' +
+      `warning: ${why}${fix}\n` +
+      'warning: pass --allow-unconfined-shell to run them anyway, with your full user access.\n'
+    )
+  }
   return (
-    'warning: SHELL COMMANDS WILL RUN UNCONFINED, with your full user access (no sandbox).\n' +
+    'warning: SHELL COMMANDS WILL RUN UNCONFINED, with your full user access (no sandbox; --allow-unconfined-shell).\n' +
     `warning: ${why}${fix}\n` +
     'warning: every command the model writes is auto-approved; stop now (Ctrl-C) if that is not what you want.\n'
   )
@@ -1014,7 +1038,8 @@ async function runHeadlessSession(inputOpts: HeadlessOptions, deps: HeadlessDeps
       ...(inputs.mcpServers ? { mcpServers: inputs.mcpServers.map((s) => `run-${s.id}`) } : {}),
       outputSchema: inputs.outputSchema !== undefined,
       ...(opts.createdWorktree ? { worktree: opts.createdWorktree } : {}),
-      ...(sandbox ? { sandbox } : {})
+      ...(sandbox ? { sandbox } : {}),
+      ...(opts.allowUnconfinedShell ? { allowUnconfinedShell: true } : {})
     }
     deps.out(`${JSON.stringify(init)}\n`)
     // Surface the conversation id so a script can capture it and later `--resume`
@@ -1313,6 +1338,17 @@ async function runHeadlessSession(inputOpts: HeadlessOptions, deps: HeadlessDeps
           // approves the call; 'deny'/'fail' refuse it, so the policy's gates hold
           // in unattended runs instead of being rubber-stamped ('fail' also flips
           // the exit code so a script can tell the run hit a permission wall).
+          // A shell command with no OS sandbox to confine it runs with the user's full
+          // access, so 'allow' alone never approves it: that takes --allow-unconfined-shell.
+          if (opts.onApproval === 'allow' && e.sandboxed === false && !opts.allowUnconfinedShell) {
+            if (!opts.json) {
+              deps.err(
+                `· refusing ${terminalText(e.name, { lines: false })}: no OS sandbox to confine it (pass --allow-unconfined-shell to run it unconfined)\n`
+              )
+            }
+            deps.resolveApproval(e.runId, e.callId, 'deny')
+            break
+          }
           if (opts.onApproval === 'allow') {
             if (!opts.json) deps.err(`· auto-approving ${terminalText(e.name, { lines: false })}\n`)
             // 'allow' is plain "Allow", which runs shell offline until the run has the

@@ -550,6 +550,7 @@ describe('the checked-in --json schema', () => {
     await runHeadless(
       {
         ...baseOpts,
+        allowUnconfinedShell: true,
         outputSchema: '/s.json',
         allowedTools: [{ tool: 'read_file', match: '*' }],
         createdWorktree: { path: '/r/.houston/worktrees/w', branch: 'w' }
@@ -557,7 +558,10 @@ describe('the checked-in --json schema', () => {
       d
     )
     const printed = lines(out)
-    expect(printed[0]).toMatchObject({ sandbox: { enforced: false, reason: { cause: 'apparmor-userns' } } })
+    expect(printed[0]).toMatchObject({
+      sandbox: { enforced: false, reason: { cause: 'apparmor-userns' } },
+      allowUnconfinedShell: true
+    })
     expect(printed.map((l) => l.type)).toEqual(
       expect.arrayContaining(['system', 'session', 'result', ...all.filter((e) => e.type !== 'run_info').map((e) => e.type)])
     )

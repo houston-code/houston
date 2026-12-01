@@ -130,11 +130,11 @@ never claims confinement it doesn't have:
   user namespaces switched off, or running in a container), and gives the fix.
 - The app shows **No sandbox** beside the approval mode, with the cause and fix on
   hover, and asks before every shell command, full auto included.
-- A headless run that would auto-approve shell commands (`houston -p --full-auto`, or
-  `--on-approval allow`) prints a warning on stderr that commands will run unconfined,
-  with the cause and fix, and its `--json` init line carries a `sandbox` object
-  (`enforced: false`, plus `reason`). With `--on-approval deny` or `fail`, unconfined
-  shell commands are refused instead.
+- A headless run (`houston -p`) refuses unconfined shell commands, `--full-auto`
+  included, and says so on stderr with the cause and fix. Only
+  `--allow-unconfined-shell` (with `--full-auto` or `--on-approval allow`) lets them
+  run, after a loud warning. Its `--json` init line carries a `sandbox` object
+  (`enforced: false`, plus `reason`).
 
 Check your host with:
 

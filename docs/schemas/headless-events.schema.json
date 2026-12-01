@@ -203,7 +203,7 @@
           "type": "boolean"
         },
         "sandbox": {
-          "description": "The host's shell sandbox. enforced false with onApproval allow means approved shell commands run with the user's full access; reason, when present, says why and how to fix it.",
+          "description": "The host's shell sandbox. enforced false means every shell command is a gated call: refused, unless onApproval is allow and allowUnconfinedShell is set, when it runs with the user's full access; reason, when present, says why and how to fix it.",
           "type": "object",
           "required": [
             "backend",
@@ -244,6 +244,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "allowUnconfinedShell": {
+          "description": "--allow-unconfined-shell was passed: where the sandbox can't confine, approved shell commands run with the user's full access.",
+          "type": "boolean"
         },
         "worktree": {
           "description": "The git worktree -w created for this run; it is kept, and cwd is its path.",
