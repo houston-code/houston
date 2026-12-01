@@ -123,12 +123,22 @@ describe('ControlSnapshotter', () => {
     expect(s.entries.get(join(ws, '.vscode'))).toMatchObject({ type: 'symlink', target: join(tmp, 'elsewhere') })
   })
 
-  it('reads a file again only when its metadata changed', async () => {
+  it('reads a file again only when its metadata changed, or it changed too recently to tell', async () => {
     put('.envrc', 'one')
     const s = new ControlSnapshotter()
-    const a = await s.snapshot(ws)
-    const b = await s.snapshot(ws)
-    expect(b.entries.get(join(ws, '.envrc'))).toBe(a.entries.get(join(ws, '.envrc')))
+    const fresh = await s.snapshot(ws)
+    // Just written: not trusted from the cache yet (see RACY_MS).
+    expect((await s.snapshot(ws)).entries.get(join(ws, '.envrc'))).not.toBe(fresh.entries.get(join(ws, '.envrc')))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + 10_000)
+      const a = await s.snapshot(ws)
+      const b = await s.snapshot(ws)
+      expect(b.entries.get(join(ws, '.envrc'))).toBe(a.entries.get(join(ws, '.envrc')))
+    } finally {
+      vi.useRealTimers()
+    }
+    // A same-size rewrite right away is read again, whatever its times say.
     put('.envrc', 'two')
     const c = await s.snapshot(ws)
     expect(c.entries.get(join(ws, '.envrc'))!.hash).toBe(gitBlobId('two'))

@@ -58,6 +58,12 @@ const MAX_CONTROL_WALK = 20_000
 const MAX_DEPTH = 16
 /** Files larger than this are fingerprinted by metadata, never read. */
 const MAX_READ_BYTES = 256 * 1024
+/**
+ * A file whose times are this recent is read again even when its metadata matches the
+ * cache: a same-size rewrite within the file system's timestamp precision (coarse on
+ * some, Windows' among them) leaves every field as it was. Git's "racily clean" rule.
+ */
+const RACY_MS = 2000
 /** File bytes one snapshotter keeps for undo, across all its files. */
 const MAX_KEPT_BYTES = 8 * 1024 * 1024
 
@@ -102,9 +108,10 @@ function relKey(root: string, p: string): string {
 }
 
 /**
- * Builds control snapshots, reading a file again only when its metadata changed. The
- * key includes `ctime`, which nothing but the kernel sets, so a rewrite that restores
- * the old size and mtime is still read again.
+ * Builds control snapshots, reading a file again only when its metadata changed or it
+ * changed too recently to tell (see {@link RACY_MS}). The key includes `ctime`, which
+ * nothing but the kernel sets, so a rewrite that restores the old size and mtime is
+ * still read again.
  */
 export class ControlSnapshotter {
   private cache = new Map<string, { key: string; entry: ControlEntry }>()
@@ -153,7 +160,8 @@ export class ControlSnapshotter {
         state.overflow.update(`${relKey(root, p)}\0${key}\0`)
         return
       }
-      const entry = await this.entry(p, key, st.isSymbolicLink(), st.size, st.mode & 0o7777)
+      const recent = Date.now() - Math.max(st.mtimeMs, st.ctimeMs) < RACY_MS
+      const entry = await this.entry(p, key, st.isSymbolicLink(), st.size, st.mode & 0o7777, recent)
       if (entry) snap.entries.set(p, entry)
     }
     for (const name of top) {
@@ -181,9 +189,16 @@ export class ControlSnapshotter {
     return snap
   }
 
-  private async entry(p: string, key: string, link: boolean, size: number, mode: number): Promise<ControlEntry | null> {
+  private async entry(
+    p: string,
+    key: string,
+    link: boolean,
+    size: number,
+    mode: number,
+    recent: boolean
+  ): Promise<ControlEntry | null> {
     const hit = this.cache.get(p)
-    if (hit && hit.key === key) return hit.entry
+    if (hit && hit.key === key && !recent) return hit.entry
     let entry: ControlEntry
     try {
       if (link) {
