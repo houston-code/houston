@@ -6,7 +6,20 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import type { AgentQuestion } from '@shared/agent'
 import { gitExecutable } from './gitBinary'
 import { GIT_ENV, runGitCapture } from './gitRead'
-import { isGitExecPath } from './sensitive-paths'
+import {
+  ControlSnapshotter,
+  defaultRefTips,
+  describeControlChange,
+  diffControl,
+  fromHistory,
+  isHuskyGenerated,
+  manualControlUndo,
+  undoControlChange,
+  type ControlChange,
+  type ControlSnap,
+  type RefTips
+} from './controlFiles'
+import { isGitExecPath, isProtectedControlPath } from './sensitive-paths'
 
 /**
  * Catches a sandboxed command planting code in a repository's `.git` that would later
@@ -33,6 +46,11 @@ import { isGitExecPath } from './sensitive-paths'
  * when the index changed. Nothing here executes repository-controlled code: every git
  * call is either `--file` parsing outside any repository or goes through the hardened
  * runner (see gitRead.ts).
+ *
+ * The same guard also watches each root's project control files (`.vscode/`, `.envrc`,
+ * `.husky/`, CI workflows, `.houston/`, …), which other programs run outside the sandbox
+ * later; see controlFiles.ts. Their changes are reported, asked about, and undone
+ * through the same check as git's.
  */
 
 /** Hook files larger than this are fingerprinted by metadata and can't be restored by undo. */
@@ -184,6 +202,8 @@ export interface RepoSnap {
   hooks: Map<string, HookSnap>
   /** Submodule entries the index records (path → object id); roots only. */
   gitlinks?: Map<string, string>
+  /** The root's project control files (see controlFiles.ts); roots only. */
+  control?: ControlSnap
 }
 
 /** What changed, in a form the user can read and Houston can undo. */
@@ -203,6 +223,7 @@ export type GitChange =
   | { kind: 'hook'; repo: string; file: string; before?: HookSnap; after: HookSnap }
   | { kind: 'commondir'; repo: string; file: string; before: string | null; after: string }
   | { kind: 'dotgit'; repo: string; file: string; before: RepoSnap['dotGit']; after: RepoSnap['dotGit'] }
+  | ControlChange
 
 /** Injectable seams, real implementations by default. */
 export interface GitGuardDeps {
@@ -213,6 +234,8 @@ export interface GitGuardDeps {
   readConfigEntries?: (file: string, bytes: Buffer) => Promise<ConfigEntries>
   /** Submodule entries (path → object id) in the index of the repo at `dir`. */
   listGitlinks?: (dir: string) => Promise<Map<string, string>>
+  /** The commits a root's refs and HEAD point at (see controlFiles.ts fromHistory); null outside a repository. */
+  refTips?: (root: string) => Promise<RefTips | null>
 }
 
 async function readText(p: string): Promise<string | null> {
@@ -629,6 +652,8 @@ export function describeChange(c: GitChange, workspace: string): string {
       return `${f} now points git at "${clip(c.after)}"`
     case 'dotgit':
       return `${f} was replaced or repointed`
+    case 'control':
+      return describeControlChange(c, (p) => shown(p, workspace))
   }
 }
 
@@ -648,6 +673,8 @@ export function manualUndo(c: GitChange): string {
       return c.before === null ? `rm ${q(c.file)}` : `printf %s ${q(c.before)} > ${q(c.file)}`
     case 'dotgit':
       return c.before.kind === 'file' ? `printf %s ${q(c.before.text)} > ${q(c.file)}` : `inspect ${q(c.file)} by hand`
+    case 'control':
+      return manualControlUndo(c)
   }
 }
 
@@ -726,6 +753,8 @@ export async function undoChange(c: GitChange): Promise<boolean> {
         await replaceFile(c.file, c.before.text)
         return true
       }
+      case 'control':
+        return await undoControlChange(c)
     }
   } catch {
     return false
@@ -778,6 +807,14 @@ async function rootGitDirs(dir: string): Promise<Pick<RepoSnap, 'gitDir' | 'comm
 /** The per-run guard: a baseline, refreshed after each check the user has answered. */
 export class GitGuard {
   private snap: Snapshotter
+  private control = new ControlSnapshotter()
+  private refTips: NonNullable<GitGuardDeps['refTips']>
+  /**
+   * Each root's ref tips at the first baseline, fixed then: a control file that only
+   * returns to what history from before the run holds isn't asked about (see
+   * fromHistory), and a commit a later command makes must not count as such history.
+   */
+  private tips = new Map<string, RefTips | null>()
   private baseline: GuardSnapshot | undefined
   /**
    * Where an undo may write: the roots and the git dirs they had at the first baseline
@@ -794,6 +831,7 @@ export class GitGuard {
     deps: GitGuardDeps = {}
   ) {
     this.snap = new Snapshotter(deps)
+    this.refTips = deps.refTips ?? defaultRefTips
   }
 
   /** Snapshot every root's repository and its submodule checkouts. */
@@ -826,6 +864,10 @@ export class GitGuard {
         }
       }
     }
+    for (const root of this.roots) {
+      const top = out.get(root)
+      if (top) top.control = await this.control.snapshot(root)
+    }
     return out
   }
 
@@ -843,7 +885,13 @@ export class GitGuard {
   }
 
   private async takeBaseline(): Promise<void> {
-    this.baseline = await this.snapshot()
+    // Read before any command runs, alongside the snapshot (see `tips`).
+    const [snapshot, tips] = await Promise.all([
+      this.snapshot(),
+      Promise.all(this.roots.map((root) => this.refTips(root).catch(() => null)))
+    ])
+    for (const [i, root] of this.roots.entries()) if (!this.tips.has(root)) this.tips.set(root, tips[i] ?? null)
+    this.baseline = snapshot
     const dirs = new Set<string>()
     for (const root of this.roots) {
       const top = this.baseline.get(root)
@@ -884,12 +932,24 @@ export class GitGuard {
         changes.push(c)
       }
     }
+    // Each root's control files, which only roots carry.
+    for (const root of this.roots) {
+      const after = current.get(root)?.control
+      if (!after) continue
+      const found = diffControl(root, before.get(root)?.control, after).filter((c) => !keptElsewhere.has(changeFingerprint(c)))
+      for (const c of found) c.known = await isHuskyGenerated(c)
+      const asked = found.filter((c) => !c.known)
+      // A checkout or reset to history from before the run puts back committed files.
+      const committed = asked.length ? await fromHistory(root, asked, this.tips.get(root) ?? null).catch(() => new Set<ControlChange>()) : new Set()
+      for (const c of found) if (!committed.has(c)) changes.push(c)
+    }
     return { changes, current }
   }
 
   /**
-   * Whether a file tool's write to `paths` (absolute) may have landed in git data, so a
-   * {@link check} is due after it: a path that names git exec data as written (see
+   * Whether a file tool's write to `paths` (absolute) may have landed in git data or a
+   * project control file, so a {@link check} is due after it: a control path (see
+   * isProtectedControlPath), a path that names git exec data as written (see
    * {@link isGitExecPath}), or one that resolves, through any symlink on the way, into
    * such a path or into a git dir or common dir the baseline found (a `.git` file can
    * point at a git dir with any name; before a baseline, the roots' own git dirs, found
@@ -899,6 +959,8 @@ export class GitGuard {
    */
   async touchesGitData(paths: string[]): Promise<boolean> {
     if (paths.some((p) => isGitExecPath(p))) return true
+    // A project control file is watched by the same check (see controlFiles.ts).
+    if (paths.some((p) => isProtectedControlPath(p, this.roots))) return true
     const dirs = new Set<string>()
     const repos: Array<Pick<RepoSnap, 'gitDir' | 'commonDir'>> = this.baseline
       ? [...this.baseline.values()]
@@ -941,8 +1003,13 @@ export class GitGuard {
     const failed: GitChange[] = []
     const undone: GitChange[] = []
     for (const c of changes) {
-      // Outside the roots and their git dirs, leave it to the user (see undoDirs).
-      const ok = (await within(c.file, this.undoDirs ?? [])) && (await undoChange(c))
+      // Outside the roots and their git dirs, leave it to the user (see undoDirs). A
+      // control file lies in a root by construction, and its undo walks only plain
+      // folders inside it (see undoControlChange).
+      const ok =
+        c.kind === 'control'
+          ? await undoControlChange(c, this.baseline?.get(c.repo)?.control?.dirs)
+          : (await within(c.file, this.undoDirs ?? [])) && (await undoChange(c))
       if (ok) undone.push(c)
       else failed.push(c)
     }
@@ -960,7 +1027,8 @@ export class GitGuard {
       ...r,
       configs: new Map(r.configs),
       hooks: new Map(r.hooks),
-      commondirs: new Map(r.commondirs)
+      commondirs: new Map(r.commondirs),
+      ...(r.control ? { control: { entries: new Map(r.control.entries), dirs: r.control.dirs } } : {})
     })
     const out: GuardSnapshot = new Map()
     for (const [dir, r] of current) out.set(dir, copy(r))
@@ -997,11 +1065,21 @@ export class GitGuard {
           // read; what `current` read sat wherever the replaced pointer led.
           const prev = this.baseline?.get(c.repo)
           const r = out.get(c.repo)
-          if (prev) out.set(c.repo, copy(prev))
+          // The control files are the working tree's, which the pointer doesn't move.
+          if (prev) out.set(c.repo, { ...copy(prev), ...(r?.control ? { control: r.control } : {}) })
           else if (r) r.dotGit = c.before
           break
         }
+        case 'control':
+          break // Below, once every repository is in place.
       }
+    }
+    for (const c of undone) {
+      if (c.kind !== 'control') continue
+      const entries = out.get(c.repo)?.control?.entries
+      if (!entries) continue
+      if (c.before) entries.set(c.file, c.before)
+      else entries.delete(c.file)
     }
     return out
   }
@@ -1036,6 +1114,8 @@ export function changeFingerprint(c: GitChange): string {
       return `commondir\0${c.file}\0${c.after}`
     case 'dotgit':
       return `dotgit\0${c.file}\0${c.after.kind === 'file' ? c.after.text : c.after.kind}`
+    case 'control':
+      return `control\0${c.file}\0${c.after ? `${c.after.type}:${c.after.hash}` : '(removed)'}`
   }
 }
 
@@ -1058,18 +1138,37 @@ export function resetKeptElsewhere(): void {
 export const GIT_GUARD_UNDO = 'Undo these changes'
 export const GIT_GUARD_KEEP = 'Keep them'
 
+/** Whether every change is to a project control file (see controlFiles.ts), none to git data. */
+function allControl(changes: GitChange[]): boolean {
+  return changes.every((c) => c.kind === 'control')
+}
+
+/** Whether any change is to a project control file. */
+function anyControl(changes: GitChange[]): boolean {
+  return changes.some((c) => c.kind === 'control')
+}
+
 /** The question shown to the user. Pure. */
 export function gitGuardQuestion(changes: GitChange[], workspace: string): AgentQuestion {
   const lines = changes.map((c) => `- ${describeChange(c, workspace)}`)
+  const lead = allControl(changes)
+    ? 'The last command created, changed, or removed project files that other programs act on outside the sandbox ' +
+      'later (an editor task, a direnv script, a git hook script, a CI workflow, Houston\'s own settings).\n'
+    : anyControl(changes)
+      ? 'The last command changed git settings and project files that can run programs outside the sandbox later. ' +
+        'The git settings don\'t show in git status or a diff.\n'
+      : 'The last command changed git settings that can run programs outside the sandbox the next time ' +
+        'you use git in this project. None of this shows in git status or a diff.\n'
   return {
-    question:
-      'The last command changed git settings that can run programs outside the sandbox the next time ' +
-      'you use git in this project. None of this shows in git status or a diff.\n' +
-      `${lines.join('\n')}\n` +
-      'If you didn\'t expect this, undo it. Undo puts back only these items.',
+    question: `${lead}${lines.join('\n')}\n` + 'If you didn\'t expect this, undo it. Undo puts back only these items.',
     options: [
       { label: GIT_GUARD_UNDO, description: 'Restore the previous values and remove what was added.' },
-      { label: GIT_GUARD_KEEP, description: 'Leave them, for example a git hook tool you meant to install.' }
+      {
+        label: GIT_GUARD_KEEP,
+        description: allControl(changes)
+          ? 'Leave them, for example editor settings or a workflow you meant to add.'
+          : 'Leave them, for example a git hook tool you meant to install.'
+      }
     ]
   }
 }
@@ -1080,38 +1179,73 @@ export function answerKeeps(answer: string): boolean {
 }
 
 /**
- * The changes at a git exec path among `paths` (see {@link isGitExecPath}), matched by
- * real path: what a write the user approved put there. A path that reaches git data
- * only through a git dir with another name isn't one, so a change there is still asked
- * about.
+ * The changes at one of `paths` (absolute), matched by real path: what a write the user
+ * approved put there. For git data only a git exec path counts (see
+ * {@link isGitExecPath}): a path that reaches git data through a git dir with another
+ * name isn't one, so a change there is still asked about. A control file counts at the
+ * path itself.
  */
 async function changesAtApprovedPaths(changes: GitChange[], paths: string[]): Promise<Set<GitChange>> {
-  const approved = new Set<string>()
+  const approvedGit = new Set<string>()
+  const approvedAny = new Set<string>()
   for (const p of paths) {
     const real = await realpathNearest(p)
-    if (real && (isGitExecPath(p) || isGitExecPath(real))) approved.add(real)
+    if (!real) continue
+    approvedAny.add(real)
+    if (isGitExecPath(p) || isGitExecPath(real)) approvedGit.add(real)
   }
   const out = new Set<GitChange>()
-  if (approved.size === 0) return out
+  if (approvedAny.size === 0) return out
   for (const c of changes) {
     const real = await realpathNearest(c.file)
-    if (real && approved.has(real)) out.add(c)
+    if (real && (c.kind === 'control' ? approvedAny : approvedGit).has(real)) out.add(c)
   }
   return out
+}
+
+/** The tag that opens a note about `changes`, and what they are, for the tool result. */
+function noteSubject(changes: GitChange[]): { tag: string; what: string; advice: string } {
+  if (allControl(changes)) {
+    return {
+      tag: 'control files',
+      what: 'project control files that other programs run outside the sandbox later',
+      advice:
+        ' If one of these files is needed, write it with a file edit (which asks the user first) or ask the user to add it.'
+    }
+  }
+  if (anyControl(changes)) {
+    return {
+      tag: 'git and control files',
+      what: 'git settings and project control files that run programs outside the sandbox',
+      advice: ' If a hook, setting, or file is needed, ask the user to set it up, or write the file with a file edit (which asks).'
+    }
+  }
+  return {
+    tag: 'git',
+    what: 'settings that run programs outside the sandbox',
+    advice: ' If a hook or setting is needed, ask the user to set it up themselves.'
+  }
 }
 
 /**
  * After an agent shell command or file write: compare against the baseline, ask about
  * exec-capable changes (or undo them when nobody can be asked), and return a note for
  * the tool result, empty when nothing relevant changed. A known installer's setting
- * (husky's hooksPath) is noted without asking. A change at one of `approvedPaths` (the
- * git exec paths of a write the user just approved through its protected-write prompt,
- * or an allow rule for that path covered) is kept without asking again, like a Keep;
- * anything else that changed meanwhile is still asked about.
+ * (husky's hooksPath, or the hook shims husky generates in `.husky/_/`) is noted
+ * without asking. A change at one of `approvedPaths` (the git exec paths or control
+ * files of a write the user just approved through its protected-write prompt, or an
+ * allow rule for that path covered) is kept without asking again, like a Keep, and so
+ * is a control file `approvedFile` accepts (one a shell command the user approved as
+ * a protected write named); anything else that changed meanwhile is still asked about.
  */
 export async function reviewGitChanges(
   guard: GitGuard,
-  opts: { workspace: string; ask?: (q: AgentQuestion) => Promise<string>; approvedPaths?: string[] }
+  opts: {
+    workspace: string
+    ask?: (q: AgentQuestion) => Promise<string>
+    approvedPaths?: string[]
+    approvedFile?: (file: string) => boolean
+  }
 ): Promise<string> {
   const { changes, current } = await guard.check()
   if (changes.length === 0) {
@@ -1119,13 +1253,21 @@ export async function reviewGitChanges(
     return ''
   }
   const approved = opts.approvedPaths?.length ? await changesAtApprovedPaths(changes, opts.approvedPaths) : new Set<GitChange>()
+  if (opts.approvedFile) {
+    for (const c of changes) if (c.kind === 'control' && opts.approvedFile(c.file)) approved.add(c)
+  }
   // Shared like a kept change, so another chat's guard doesn't ask about it either.
   rememberKept([...approved])
+  const known = (c: GitChange): boolean => (c.kind === 'config' || c.kind === 'control') && c.known
   const notes = changes.filter((c) => c.kind === 'config' && c.known && !approved.has(c))
-  const flagged = changes.filter((c) => !(c.kind === 'config' && c.known) && !approved.has(c))
+  const shims = changes.filter((c) => c.kind === 'control' && c.known && !approved.has(c))
+  const flagged = changes.filter((c) => !known(c) && !approved.has(c))
   const out: string[] = []
   if (notes.length) {
     out.push(`[git: ${notes.map((c) => describeChange(c, opts.workspace)).join('; ')} (a known hook installer's setting).]`)
+  }
+  if (shims.length) {
+    out.push(`[control files: husky wrote its generated hook shims in .husky/_ (${shims.length} file${shims.length === 1 ? '' : 's'}).]`)
   }
   // An undo below puts back only `flagged`, so the approved items stay as `current` has them.
   if (flagged.length === 0) {
@@ -1133,26 +1275,25 @@ export async function reviewGitChanges(
     return out.join('\n')
   }
   const listed = flagged.map((c) => describeChange(c, opts.workspace)).join('; ')
+  const { tag, what, advice } = noteSubject(flagged)
   let keep = false
   if (opts.ask) keep = answerKeeps(await opts.ask(gitGuardQuestion(flagged, opts.workspace)))
   if (keep) {
     guard.accept(current)
     rememberKept(flagged)
     const manual = flagged.map((c) => manualUndo(c)).join('; ')
-    out.push(
-      `[git: this command changed settings that run programs outside the sandbox (${listed}). ` +
-        `The user chose to keep them. To remove them later: ${manual}]`
-    )
+    out.push(`[${tag}: this command changed ${what} (${listed}). ` + `The user chose to keep them. To remove them later: ${manual}]`)
     return out.join('\n')
   }
   const failed = await guard.undo(flagged, current)
   const why = opts.ask ? 'The user chose to undo them' : 'Nobody was available to approve them, so Houston undid them'
   out.push(
-    `[git: this command changed settings that run programs outside the sandbox (${listed}). ${why}.` +
+    `[${tag}: this command changed ${what} (${listed}). ${why}.` +
       (failed.length
         ? ` These could not be undone automatically: ${failed.map((c) => `${describeChange(c, opts.workspace)} (${manualUndo(c)})`).join('; ')}.`
         : '') +
-      ' If a hook or setting is needed, ask the user to set it up themselves.]'
+      advice +
+      ']'
   )
   return out.join('\n')
 }

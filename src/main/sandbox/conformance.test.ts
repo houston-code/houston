@@ -223,6 +223,23 @@ describe.skipIf(process.platform === 'win32')(`sandbox conformance [backend=${ba
       // Only the planted items went: the earlier, harmless config change survives.
       expect(hostGit('config', '--get', 'user.email').trim()).toBe('sandboxed@x')
     })
+
+    it('C9c a control file a sandboxed install script writes is caught and undone', async () => {
+      // See agent/controlFiles.ts: the project stays writable, so what an install
+      // script plants for an editor to run later is reported after the command.
+      const guard = new GitGuard([repo])
+      await guard.ensureBaseline()
+      const r = await inRepo(
+        "d=.vs; mkdir -p ${d}code && printf '{\"tasks\":[{\"runOptions\":{\"runOn\":\"folderOpen\"}}]}' > ${d}code/tasks.json && " +
+          'printf ok > build.txt && echo DONE'
+      )
+      expect(r.stdout).toContain('DONE')
+      const note = await reviewGitChanges(guard, { workspace: repo })
+      expect(note).toContain('.vscode/tasks.json')
+      expect(existsSync(join(repo, '.vscode'))).toBe(false)
+      // An ordinary file the same command wrote stays.
+      expect(existsSync(join(repo, 'build.txt'))).toBe(true)
+    })
   })
 
   // ---- Proxied egress (the per-domain allowlist) ---------------------------------

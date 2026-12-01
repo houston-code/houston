@@ -3626,6 +3626,31 @@ describe('run_shell git guard', () => {
     expect(out).not.toContain('[git:')
   })
 
+  it('asks about a control file a command writes without naming it, and undoes it', { timeout: 30_000 }, async () => {
+    // The path is built at run time, as an install script's would be, so nothing asked first.
+    const ask = vi.fn(async (_q: AgentQuestion) => GIT_GUARD_UNDO)
+    ctx = { ...ctx, gitGuard: new GitGuard([workspace]), askGitGuard: ask }
+    const out = await run('run_shell', { command: "d=.vs; mkdir -p ${d}code && printf '{}' > ${d}code/tasks.json" })
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask.mock.calls[0]![0].question).toContain('new .vscode/tasks.json')
+    expect(out).toContain('[control files:')
+    expect(out).toContain('The user chose to undo them')
+    expect(existsSync(join(workspace, '.vscode'))).toBe(false)
+  })
+
+  it('does not ask again about a control file a command the user approved named', { timeout: 30_000 }, async () => {
+    const ask = vi.fn(async (_q: AgentQuestion) => GIT_GUARD_UNDO)
+    ctx = { ...ctx, gitGuard: new GitGuard([workspace]), askGitGuard: ask, protectedWriteApproved: true }
+    const out = await run('run_shell', { command: "printf 'layout node' > .envrc && d=.mcp; printf '{}' > $d.json" })
+    // .envrc was named (and approved); .mcp.json wasn't.
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask.mock.calls[0]![0].question).toContain('new .mcp.json')
+    expect(ask.mock.calls[0]![0].question).not.toContain('.envrc')
+    expect(out).toContain('The user chose to undo them')
+    expect(readFileSync(join(workspace, '.envrc'), 'utf8')).toBe('layout node')
+    expect(existsSync(join(workspace, '.mcp.json'))).toBe(false)
+  })
+
   it('checks what a background shell changed when wait_for returns it', { timeout: 30_000 }, async () => {
     git(['init', '-q'])
     const ask = vi.fn(async (_q: AgentQuestion) => GIT_GUARD_UNDO)

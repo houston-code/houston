@@ -87,6 +87,7 @@ import {
 import { WAIT_FOR_DEFAULT_SECONDS, WAIT_FOR_MAX_SECONDS, WAIT_FOR_NAME, waitSeconds } from './waitFor'
 import { detachedLaunchNote } from './detached'
 import { reviewGitChanges, type GitGuard } from './gitGuard'
+import { shellWritesPathWhere } from './permissions'
 import { foreignListenerNote, urlPort, type PortListener } from './portOwner'
 import { cwdFromRoot, runInSession, shellCwdLabel, shellCwdLine, type ShellSession } from './shell-session'
 import {
@@ -325,9 +326,10 @@ export interface ToolContext {
   spillShellOutput?: (output: string, truncatedNote?: string) => Promise<SpillResult | null>
   /**
    * The run's watch over exec-capable git state (hooks, fsmonitor, filter drivers, …)
-   * that a shell command could plant for git to run outside the sandbox later (injected
-   * by the loop, shared with writable subagents; see gitGuard.ts). run_shell and the
-   * background-shell tools check it after the command and report what changed.
+   * and project control files (`.vscode/`, `.envrc`, CI workflows, …) that a shell
+   * command could plant for something to run outside the sandbox later (injected by the
+   * loop, shared with writable subagents; see gitGuard.ts and controlFiles.ts). run_shell
+   * and the background-shell tools check it after the command and report what changed.
    */
   gitGuard?: GitGuard
   /**
@@ -2333,18 +2335,44 @@ async function gitGuardBefore(ctx: ToolContext): Promise<void> {
   }
 }
 
-/** Check the run's git state after a shell command (see gitGuard.ts); '' when nothing to say. */
-async function gitGuardAfter(ctx: ToolContext, approvedPaths?: string[]): Promise<string> {
+/**
+ * Check the run's git state and control files after a shell command (see gitGuard.ts);
+ * '' when nothing to say.
+ */
+async function gitGuardAfter(
+  ctx: ToolContext,
+  approvedPaths?: string[],
+  approvedFile?: (file: string) => boolean
+): Promise<string> {
   if (!ctx.gitGuard) return ''
   try {
     return await reviewGitChanges(ctx.gitGuard, {
       workspace: ctx.workspace,
       ...(ctx.askGitGuard ? { ask: ctx.askGitGuard } : {}),
-      ...(approvedPaths?.length ? { approvedPaths } : {})
+      ...(approvedPaths?.length ? { approvedPaths } : {}),
+      ...(approvedFile ? { approvedFile } : {})
     })
   } catch {
     return ''
   }
+}
+
+/**
+ * For a shell command the approval gate cleared as a protected write (it names a
+ * control file, and the user approved it or an allow rule covered it): whether a
+ * control file the guard found changed is one the command named, or lies in a folder
+ * it named (`cp -r x .husky`). Those were approved and aren't asked about again;
+ * anything else the command changed is. Undefined when the command wasn't such a write.
+ */
+function shellApprovedControlFile(command: string, ctx: ToolContext): ((file: string) => boolean) | undefined {
+  if (ctx.protectedWriteApproved !== true) return undefined
+  // The tripwire reads a command's paths against the first root; so does this.
+  const base = rootsOf(ctx)[0] ?? ctx.workspace
+  return (file) =>
+    shellWritesPathWhere(command, (p) => {
+      const abs = resolve(base, p)
+      return file === abs || file.startsWith(abs.endsWith(sep) ? abs : abs + sep)
+    })
 }
 
 /** The paths a file-writing tool call names, resolved in the roots; unresolvable ones are left out. */
@@ -2537,7 +2565,7 @@ const runShell: ToolDef = {
       // It keeps running, and later changes are checked when it is read, waited on, or
       // stopped; what it already changed is checked now, as for any finished command.
       const moved = adoptForeground(command, result.detached, startedAt, ctx)
-      const gitNote = await gitGuardAfter(ctx)
+      const gitNote = await gitGuardAfter(ctx, undefined, shellApprovedControlFile(command, ctx))
       return gitNote ? `${moved}\n${gitNote}` : moved
     }
     const segments: string[] = []
@@ -2622,7 +2650,7 @@ const runShell: ToolDef = {
     // command, and Houston's Stop and quit won't reach it. Say how to stop it.
     const detachedNote = detachedLaunchNote(command, backgroundsItself(command), result.exitCode)
     if (detachedNote) parts.push(detachedNote)
-    const gitNote = await gitGuardAfter(ctx)
+    const gitNote = await gitGuardAfter(ctx, undefined, shellApprovedControlFile(command, ctx))
     if (gitNote) parts.push(gitNote)
     return parts.join('\n')
   }
