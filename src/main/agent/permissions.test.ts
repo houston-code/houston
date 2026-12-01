@@ -1,5 +1,5 @@
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import {
   alreadyAllowedAsRule,
@@ -16,6 +16,7 @@ import {
   shellAllowCoversTripwires,
   shellCwdOutsideRoots,
   shellDiscardsWork,
+  shellReadsSecretStore,
   shellReferencesExternalPath,
   shellRulePatterns,
   shellWritesSensitivePath,
@@ -3043,5 +3044,70 @@ describe('tripwires an allow prefix has to name', () => {
     for (const cmd of ['cat .[.]/x', 'cat {..,x}/y', 'cat [.][.]/x', 'cat [.]./x']) {
       expect(shellReferencesExternalPath(cmd, ROOTS), cmd).toBe(true)
     }
+  })
+})
+
+// POSIX paths and home-folder layout: the check only gates sandboxed hosts (macOS, Linux).
+describe.skipIf(process.platform === 'win32')('shellReadsSecretStore', () => {
+  const root = join(tmpdir(), 'houston-secret-ws', 'project')
+  const asks = (command: string, cwd = root, roots = [root]): boolean => shellReadsSecretStore(command, roots, cwd)
+
+  it.each([
+    'cat ~/.aws/credentials',
+    'ls ~/.ssh',
+    'cat ~/.ssh/config',
+    'grep token ~/.zsh_history',
+    'cat ~/.cargo/credentials.toml',
+    'grep -r AKIA ~',
+    'tar czf out.tgz ~/.config',
+    'cat "$HOME/.config/gh/hosts.yml"',
+    'cp "$HOME/Library/Keychains/login.keychain-db" .',
+    'ls "$HOME/Library/Application Support/Google/Chrome/Default"',
+    'find ~ -name id_rsa',
+    `find ${dirname(homedir())} -name id_rsa`,
+    'cat /proc/1/environ',
+    'cat .env',
+    'cat config/.env.production',
+    "bash -c 'cat ~/.aws/credentials'",
+    'cat <~/.aws/credentials',
+    'AWS_SHARED_CREDENTIALS_FILE=~/.aws/credentials node x.js',
+    'cat ~root/.ssh/id_rsa',
+    'cat ~-/x',
+    `cat ${homedir()}/.kube/config`
+  ])('asks for %s', (command) => {
+    expect(asks(command)).toBe(true)
+  })
+
+  it.each([
+    'cat /etc/hosts',
+    'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use default && npm test',
+    '~/.local/bin/todo list',
+    'ls /opt/homebrew/bin',
+    'ls -d /Applications/Houston*.app',
+    'cd ../other-repo && git status',
+    'cd "$(git rev-parse --show-toplevel)" && git status',
+    'cat .env.example',
+    'cat ~/.ssh.bak/notes',
+    "node --input-type=module <<'EOF'\n// a comment\nconst x = 1 / 2\nEOF",
+    'npm run build 2>&1 | tail -4'
+  ])('runs %s unasked', (command) => {
+    expect(asks(command)).toBe(false)
+  })
+
+  it('asks for every command while the session sits in the home folder or a store', () => {
+    expect(asks('ls', homedir())).toBe(true)
+    expect(asks('cat credentials', join(homedir(), '.aws'))).toBe(true)
+    expect(asks('ls', join(tmpdir(), 'elsewhere'))).toBe(false)
+  })
+
+  it('reads a relative path from the session folder', () => {
+    expect(asks('cat .aws/credentials', homedir())).toBe(true)
+    expect(asks('grep -r token .', join(homedir(), '.config'))).toBe(true)
+  })
+
+  it('lets a project opened at the home folder be listed, but not its stores', () => {
+    const home = homedir()
+    expect(asks('ls', home, [home])).toBe(false)
+    expect(asks('ls ~/.ssh', home, [home])).toBe(true)
   })
 })

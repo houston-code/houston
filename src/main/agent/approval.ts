@@ -119,6 +119,8 @@ export interface ApprovalInputs {
   shellUnsandboxedOverride: boolean
   /** Shell command references a path outside the workspace (absolute, `~`, `..`). */
   shellEscapesWorkspace?: boolean
+  /** A sandboxed shell command names a credential file or folder (see shellReadsSecretStore). */
+  shellReadsSecret?: boolean
   /** A read of a credential / secret file (see isSensitivePath). */
   sensitiveRead?: boolean
   /** A write or shell command changes a credential / secret file (see writesSensitivePath). */
@@ -169,8 +171,9 @@ export interface ApprovalDecision {
  * silences an `ask` rule (managed/project tiers are tighten-only).
  *
  * Checks that ask in every mode, full auto and "Allow for run" included:
- * - `shellEscapesWorkspace`: the sandbox may still let it read `/etc` or `~/.ssh`. Only
- *   an `allow` rule clears it.
+ * - `shellEscapesWorkspace` (no OS sandbox) / `shellReadsSecret` (under one): the
+ *   command reads outside the project, or, sandboxed, reads a credential store, which
+ *   the sandbox doesn't stop. Only an `allow` rule clears it.
  * - `sensitiveRead` / `sensitiveWrite`: credential files. `read_file` never prompts
  *   otherwise, and only the user can restore an overwritten key. An `allow` rule or this
  *   run's override for the kind clears it.
@@ -220,7 +223,8 @@ function baseDecision(inputs: ApprovalInputs): ApprovalDecision {
   // The checks that hold in every mode, short of an allow rule (handled above).
   // Credential reads/writes also yield to this run's override; the others don't.
   const hardCheck =
-    (kind === 'shell' && (!!inputs.shellEscapesWorkspace || !!inputs.shellDiscardsWork)) ||
+    (kind === 'shell' &&
+      (!!inputs.shellEscapesWorkspace || !!inputs.shellReadsSecret || !!inputs.shellDiscardsWork)) ||
     (kind === 'read' && !!inputs.sensitiveRead && !override) ||
     ((kind === 'write' || kind === 'shell') && !!inputs.sensitiveWrite && !override) ||
     ((kind === 'write' || kind === 'shell') && !!inputs.protectedWrite)

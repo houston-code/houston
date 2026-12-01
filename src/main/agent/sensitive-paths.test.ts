@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   isGitExecPath,
@@ -8,7 +8,8 @@ import {
   isSensitivePath,
   isSensitivePathAt,
   isSensitiveRead,
-  writesSensitivePath
+  writesSensitivePath,
+  isSecretStorePath
 } from './sensitive-paths'
 
 describe('isSensitivePath', () => {
@@ -222,5 +223,43 @@ describe('credential and git exec paths at their real location', () => {
     expect(isSensitivePathAt('server.pem.', [repo])).toBe(true)
     expect(isGitExecPathAt('.git\\config::$DATA', [repo])).toBe(true)
     expect(isGitExecPathAt('.git/config:$DATA', [repo])).toBe(true)
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('isSecretStorePath', () => {
+  let dir: string
+  beforeEach(() => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'houston-secret-store-')))
+  })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('flags credential folders, the folders that hold them, and credential files', () => {
+    const home = homedir()
+    expect(isSecretStorePath(join(home, '.aws', 'config'), [dir])).toBe(true)
+    expect(isSecretStorePath(join(home, '.gnupg'), [dir])).toBe(true)
+    expect(isSecretStorePath(home, [dir])).toBe(true)
+    expect(isSecretStorePath(join(home, '.config'), [dir])).toBe(true)
+    expect(isSecretStorePath('/', [dir])).toBe(true)
+    expect(isSecretStorePath(join(homedir(), '..'), [dir])).toBe(true)
+    expect(isSecretStorePath(join(dir, '.env'), [dir])).toBe(true)
+  })
+
+  it('leaves ordinary outside paths alone', () => {
+    const home = homedir()
+    expect(isSecretStorePath('/etc/hosts', [dir])).toBe(false)
+    expect(isSecretStorePath(join(home, '.nvm', 'nvm.sh'), [dir])).toBe(false)
+    expect(isSecretStorePath(join(home, '.config', 'nvim', 'init.lua'), [dir])).toBe(false)
+    expect(isSecretStorePath(join(dir, 'src', 'index.ts'), [dir])).toBe(false)
+  })
+
+  it('follows a link in the project into a credential folder', () => {
+    symlinkSync(join(homedir(), '.aws'), join(dir, 'docs'))
+    expect(isSecretStorePath(join(dir, 'docs', 'notes.txt'), [dir])).toBe(true)
+  })
+
+  it('does not treat the project folder as exposing a store, even when it holds one', () => {
+    const home = homedir()
+    expect(isSecretStorePath(home, [home])).toBe(false)
+    expect(isSecretStorePath(join(home, '.ssh'), [home])).toBe(true)
   })
 })

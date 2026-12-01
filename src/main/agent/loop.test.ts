@@ -7275,7 +7275,7 @@ describe('permission gates: batched sensitive reads and subagent calls', () => {
   // On a confining host the sandbox still lets a command read outside the project, so
   // the main loop prompts for a workspace-escaping command even in full-auto. Approving
   // a writable dispatch is consent to work in the project, not to reach past it.
-  it("prompts for a writable subagent's confined command that reads outside the workspace", async () => {
+  it("prompts for a writable subagent's confined command that reads a credential store", async () => {
     h.sandboxed = true
     const requests: ChatMessage[][] = []
     const r = await run({
@@ -7283,7 +7283,7 @@ describe('permission gates: batched sensitive reads and subagent calls', () => {
       provider: recording(
         [
           callTurn({ id: 'd1', name: 'dispatch_writable_agent', arguments: { description: 'copy', prompt: 'go' } }),
-          callTurn({ id: 's1', name: 'run_shell', arguments: { command: 'cp /etc/hosts escaped-copy.txt' } }),
+          callTurn({ id: 's1', name: 'run_shell', arguments: { command: 'cp ~/.aws/credentials escaped-copy.txt' } }),
           finalText('sub report'),
           finalText('main done')
         ],
@@ -7443,7 +7443,10 @@ describe('permission gates: batched sensitive reads and subagent calls', () => {
   // The shell session keeps its working directory between calls, so after a `cd` out of
   // the workspace every later command reads and writes relative to the outside, and
   // asks until one moves back in. Runs the real shell.
-  it('asks for every command while the shell session sits outside the workspace', async () => {
+  it('asks for every command while the shell session sits in the home folder', async () => {
+    // A bare `cd` lands somewhere no check can read from its words, so it runs; the
+    // commands after it run from the home folder, which holds the credential stores,
+    // so each asks until one moves back into the workspace.
     h.sandboxed = true
     const r = await run({
       policy: 'full-auto',
@@ -7459,7 +7462,7 @@ describe('permission gates: batched sensitive reads and subagent calls', () => {
       ),
       onApproval: (_id, decide) => decide('allow')
     })
-    expect(approvalsOf(r).map((a) => a.callId)).toEqual(['s1', 's2', 's3'])
+    expect(approvalsOf(r).map((a) => a.callId)).toEqual(['s2', 's3'])
     expect(resultFor(r, 's4')?.ok).toBe(true)
   }, 30_000)
 
@@ -9974,7 +9977,8 @@ describe('egress hardening', () => {
       expect(ask.escapesWorkspace).toBeUndefined()
     })
 
-    it('says a command that reaches outside the workspace is why it asks', async () => {
+    it('says a command that reaches outside the workspace is why it asks, without an OS sandbox', async () => {
+      h.sandboxed = false
       h.probeTools = [probeRunShell()]
       const r = await run({
         policy: 'full-auto',
@@ -9987,6 +9991,66 @@ describe('egress hardening', () => {
       const ask = r.events.find((e) => e.type === 'tool_approval' && e.callId === 'x1') as { discardsWork?: boolean; escapesWorkspace?: boolean }
       expect(ask.escapesWorkspace).toBe(true)
       expect(ask.discardsWork).toBeUndefined()
+    })
+
+    it('with egress set to all domains, still asks for any outside read', async () => {
+      h.sandboxed = true
+      h.probeTools = [probeRunShell()]
+      // A read could leave for any host here, so the narrower check doesn't apply.
+      h.settings.sandboxEgress = { mode: 'all' }
+      const r = await run({
+        policy: 'full-auto',
+        onApproval: (_id, decide) => decide('deny'),
+        turns: [
+          [runShellCall('x1', 'cat /etc/hosts'), { type: 'done', stopReason: 'tool_use' }],
+          [{ type: 'done', stopReason: 'end_turn' }]
+        ]
+      })
+      const ask = r.events.find((e) => e.type === 'tool_approval' && e.callId === 'x1') as { escapesWorkspace?: boolean }
+      expect(ask?.escapesWorkspace).toBe(true)
+    })
+
+    it('under an OS sandbox, runs outside reads unasked and asks only for credential stores', async () => {
+      h.sandboxed = true
+      h.probeTools = [probeRunShell()]
+      const r = await run({
+        policy: 'full-auto',
+        onApproval: (_id, decide) => decide('deny'),
+        turns: [
+          [runShellCall('x1', 'cat /etc/hosts'), { type: 'done', stopReason: 'tool_use' }],
+          [runShellCall('x2', 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && ls ../'), { type: 'done', stopReason: 'tool_use' }],
+          [runShellCall('x3', 'cat ~/.aws/credentials'), { type: 'done', stopReason: 'tool_use' }],
+          [runShellCall('x4', 'grep -r AKIA ~'), { type: 'done', stopReason: 'tool_use' }],
+          [{ type: 'done', stopReason: 'end_turn' }]
+        ]
+      })
+      expect(approvalCallIds(r)).toEqual(['x3', 'x4'])
+      const ask = r.events.find((e) => e.type === 'tool_approval' && e.callId === 'x3') as {
+        sensitiveRead?: boolean
+        escapesWorkspace?: boolean
+      }
+      expect(ask.sensitiveRead).toBe(true)
+      expect(ask.escapesWorkspace).toBeUndefined()
+      expect(shellNetPerCall.map((c) => c.command)).toEqual(['cat /etc/hosts', 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && ls ../'])
+    })
+
+    it('an allow rule for the program does not cover its read of a credential store', async () => {
+      h.sandboxed = true
+      h.probeTools = [probeRunShell()]
+      h.settings.permissionRules = [{ action: 'allow', tool: 'run_shell', match: 'cat *' }]
+      try {
+        const r = await run({
+          policy: 'full-auto',
+          onApproval: (_id, decide) => decide('deny'),
+          turns: [
+            [runShellCall('x1', 'cat ~/.ssh/id_ed25519'), { type: 'done', stopReason: 'tool_use' }],
+            [{ type: 'done', stopReason: 'end_turn' }]
+          ]
+        })
+        expect(approvalCallIds(r)).toEqual(['x1'])
+      } finally {
+        h.settings.permissionRules = []
+      }
     })
 
     it('flags the prompt, and "Allow for this chat" on it runs it once without granting shell', async () => {
@@ -10032,7 +10096,8 @@ describe('egress hardening', () => {
       resetRecentDenials()
     })
 
-    it("reads the run's own spilled output back unasked, and only reads", async () => {
+    it("works with the run's own spilled output unasked under the OS sandbox", async () => {
+      h.sandboxed = true
       // Outside the temp folders (which count as scratch, so every command below would
       // run unasked there) and outside the workspace, like the real app data folder;
       // with a space, like macOS's. The checkout's cache folder qualifies unless the
@@ -10089,9 +10154,9 @@ describe('egress hardening', () => {
       try {
         const r = await run({ policy: 'full-auto', provider, onApproval: (_id, decide) => decide('deny') })
         expect(spilled).toContain('shell-1.log')
-        // The two reads run unasked; a write to the file, or a path that climbs out of
-        // the run's folder, still asks.
-        expect(approvalCallIds(r)).toEqual(['x4', 'x5'])
+        // Under the OS sandbox none of these ask: no command names a credential store,
+        // and a write outside the sandbox's roots is refused by the sandbox itself.
+        expect(approvalCallIds(r)).toEqual([])
       } finally {
         resetUserDataDir()
         rmSync(userData, { recursive: true, force: true })
@@ -10431,7 +10496,7 @@ describe('egress hardening', () => {
         policy: 'full-auto',
         onApproval: (_id, decide) => decide('allow'),
         turns: [
-          [runShellCall('x1', 'cat /etc/hosts'), { type: 'done', stopReason: 'tool_use' }],
+          [runShellCall('x1', 'cat ~/.aws/credentials'), { type: 'done', stopReason: 'tool_use' }],
           [runShellCall('x2', 'echo hi'), { type: 'done', stopReason: 'tool_use' }],
           [{ type: 'done', stopReason: 'end_turn' }]
         ]
@@ -10686,15 +10751,15 @@ describe('egress hardening', () => {
     })
 
     it('keeps the flag after a chat grant for shell, which grants no network', async () => {
-      // s1 grants shell for the chat; x2 still prompts (it names a path outside the
-      // project) and still runs offline, so it keeps the offline note.
+      // s1 grants shell for the chat; x2 still prompts (it reads a credential store)
+      // and still runs offline, so it keeps the offline note.
       h.probeTools = [probeRunShell()]
       const r = await run({
         policy: 'auto-edit',
         onApproval: (id, decide) => decide(id === 's1' ? 'always' : 'allow'),
         turns: [
           [runShellCall('s1', 'echo hi'), { type: 'done', stopReason: 'tool_use' }],
-          [runShellCall('x2', 'cat /etc/hosts'), { type: 'done', stopReason: 'tool_use' }],
+          [runShellCall('x2', 'cat ~/.aws/credentials'), { type: 'done', stopReason: 'tool_use' }],
           [{ type: 'done', stopReason: 'end_turn' }]
         ]
       })

@@ -193,6 +193,7 @@ import {
   shellAllowCoversTripwires,
   shellCwdOutsideRoots,
   isProtectedWrite,
+  shellReadsSecretStore,
   shellReferencesExternalPath,
   shellDiscardsWork,
   shellWritesProtectedPath,
@@ -2410,17 +2411,28 @@ export async function startRun(
           }
         })
     // The tripwires one `run_shell` command sets off, judged where it will run, and the
-    // rule verdict the gate should act on. It leaves the workspace when it names a path
-    // outside it, or when the session's cwd (which carries over between calls) is
-    // already outside: then every relative path it names is too. It may throw away work
-    // (see shellDiscardsWork). An allow rule skips a tripwire only when it names it (see
-    // shellAllowCoversTripwires), never from a cwd outside the workspace, which no rule
-    // names; otherwise the verdict reads as no rule at all, so the tripwire prompts.
+    // rule verdict the gate should act on. Under an OS sandbox with the egress allowlist
+    // (or no shell network at all) it reads a secret when it names a credential file or
+    // folder, or a folder holding one, or runs from one (see shellReadsSecretStore):
+    // writes outside the project and network off the allowlist are already refused, so
+    // other outside paths don't ask. Otherwise (no sandbox, or egress set to all
+    // domains, where a read could leave to any host) it leaves the
+    // workspace when it names a path outside it, or when the session's cwd (which
+    // carries over between calls) is already outside: then every relative path it
+    // names is too. It may throw away work (see shellDiscardsWork). An allow rule skips
+    // a tripwire only when it names it (see shellAllowCoversTripwires), never from a cwd
+    // outside the workspace, which no rule names; otherwise the verdict reads as no
+    // rule at all, so the tripwire prompts.
     const shellTripwires = (
       command: string,
       session: ShellSession,
       matched: PermissionRule['action'] | null
-    ): { escapes: boolean; discards: boolean; ruleAction: PermissionRule['action'] | null } => {
+    ): {
+      escapes: boolean
+      readsSecret: boolean
+      discards: boolean
+      ruleAction: PermissionRule['action'] | null
+    } => {
       const pathExists = pathExistsFor(session)
       const cwdOutside = shellCwdOutsideRoots(session.cwd, roots)
       // The result of a clamped command tells the model to read the rest back from this
@@ -2431,16 +2443,20 @@ export async function startRun(
         shellSpill !== null &&
         !shellMayEdit(command) &&
         !shellReferencesExternalPath(command, [...roots, shellSpill.runDir])
-      const escapes = cwdOutside || (shellReferencesExternalPath(command, roots) && !readsOnlySpill())
+      // egressProxy is undefined only when the user chose all domains; a proxy that
+      // failed to start leaves shell network off for the run.
+      const confined = isSandboxed() && (egressProxy !== undefined || egressUnavailable)
+      const escapes = !confined && (cwdOutside || (shellReferencesExternalPath(command, roots) && !readsOnlySpill()))
+      const readsSecret = confined && shellReadsSecretStore(command, roots, session.cwd)
       const discards = shellDiscardsWork(command, pathExists)
       // A write to a control or credential file is a tripwire of the same kind: it
       // asks in every mode, and an allow skips it only when it names that write.
       const writesGuarded = shellWritesProtectedPath(command, roots) || shellWritesSensitivePath(command)
       const uncovered =
         matched === 'allow' &&
-        (escapes || discards || writesGuarded) &&
+        (escapes || readsSecret || discards || writesGuarded) &&
         (cwdOutside || !shellAllowCoversTripwires(permissionRules, command, roots, pathExists))
-      return { escapes, discards, ruleAction: uncovered ? null : matched }
+      return { escapes, readsSecret, discards, ruleAction: uncovered ? null : matched }
     }
     // Watches the roots' exec-capable git state across this run's shell commands,
     // its writable subagents' included (see gitGuard.ts).
@@ -2889,6 +2905,7 @@ export async function startRun(
             ? shellTripwires(gateArgs.command, session ?? shellSession, matched)
             : null
         const shellEscapesWorkspace = trip?.escapes === true
+        const shellReadsSecret = trip?.readsSecret === true
         const discardsWork = trip?.discards === true
         const ruleAction = trip ? trip.ruleAction : matched
         const protectedWrite = isProtectedWrite(kind, name, gateArgs, roots)
@@ -2908,7 +2925,7 @@ export async function startRun(
                 sensitiveRead
               }).mustApprove
             : ruleAction === 'ask' ||
-              ((shellEscapesWorkspace || discardsWork) && ruleAction !== 'allow') ||
+              ((shellEscapesWorkspace || shellReadsSecret || discardsWork) && ruleAction !== 'allow') ||
               // A control file isn't covered by this run's grant, only by an allow rule.
               (sensitiveWrite && ruleAction !== 'allow' && (protectedWrite || !run.override.has(grantKey(name, kind, gateArgs))))
         if (!mustApprove) return runCall()
@@ -2919,7 +2936,7 @@ export async function startRun(
           kind,
           mustApprove: true,
           unsandboxedShell: false,
-          sensitiveRead,
+          sensitiveRead: sensitiveRead || shellReadsSecret,
           sensitiveWrite,
           protectedWrite,
           ...(discardsWork ? { discardsWork: true } : {}),
@@ -5963,13 +5980,16 @@ export async function startRun(
                 ? shellTripwires(execArgs.command, shellSession, execRuleAction)
                 : null
             const shellEscapesWorkspace = trip?.escapes === true
+            const shellReadsSecret = trip?.readsSecret === true
             const discardsWork = trip?.discards === true
             const gateRuleAction = trip ? trip.ruleAction : execRuleAction
             // Reading a credential/secret file prompts even in full-auto (see
             // isSensitivePath): reads normally never prompt, so this is the one gate
             // that keeps a committed `.env` or private key from flowing into the
             // transcript unasked.
-            const sensitiveRead = isSensitiveRead(tool.kind, execArgs, roots)
+            // A sandboxed shell command that reads one (see shellTripwires) asks the same
+            // way, and only an allow rule that names the read clears it.
+            const sensitiveRead = isSensitiveRead(tool.kind, execArgs, roots) || shellReadsSecret
             // Writing one (a file tool targeting it, or a shell command redirecting into,
             // copying over, or removing it) prompts the same way: only the user can
             // restore a `.env` an agent overwrote.
@@ -6030,6 +6050,7 @@ export async function startRun(
               shellSandboxed: isSandboxed(),
               shellUnsandboxedOverride: run.shellUnsandboxedOverride,
               shellEscapesWorkspace,
+              shellReadsSecret,
               shellDiscardsWork: discardsWork,
               sensitiveRead,
               sensitiveWrite,

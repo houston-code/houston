@@ -1,4 +1,5 @@
 import { readlinkSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename as pathBasename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { parsePatch } from './apply-patch'
 import type { ToolKind } from './tools'
@@ -410,4 +411,107 @@ export function writesProtectedPath(
     }
   }
   return typeof args.path === 'string' && hit(args.path)
+}
+
+/**
+ * Files and folders under the home directory that hold credentials, keys, tokens,
+ * keychains, shell history, or browser sessions as a whole, so reading anything inside one (or listing or searching
+ * a folder that holds one) can expose a secret even when no single file name matches
+ * {@link isSensitivePath}. Relative to the home directory, `/`-separated.
+ */
+const SECRET_STORE_DIRS = [
+  // Shell and REPL histories: pasted tokens and `export X=...` lines end up here.
+  '.bash_history',
+  '.zsh_history',
+  '.local/share/fish/fish_history',
+  '.python_history',
+  '.node_repl_history',
+  '.psql_history',
+  '.mysql_history',
+  // Tool credentials kept outside the folders below.
+  '.yarnrc.yml',
+  '.cargo/credentials',
+  '.cargo/credentials.toml',
+  '.m2/settings.xml',
+  '.gradle/gradle.properties',
+  '.vault-token',
+  '.s3cfg',
+  '.boto',
+  '.my.cnf',
+  '.terraformrc',
+  '.claude/.credentials.json',
+  '.config/rclone',
+  '.ssh',
+  '.aws',
+  '.azure',
+  '.gnupg',
+  '.kube',
+  '.docker',
+  '.password-store',
+  '.terraform.d',
+  '.config/gcloud',
+  '.config/gh',
+  '.config/hub',
+  '.config/op',
+  '.local/share/keyrings',
+  '.mozilla',
+  '.config/google-chrome',
+  '.config/chromium',
+  '.config/BraveSoftware',
+  '.config/microsoft-edge',
+  'Library/Keychains',
+  'Library/Cookies',
+  'Library/Safari',
+  'Library/Application Support/Google/Chrome',
+  'Library/Application Support/Chromium',
+  'Library/Application Support/Firefox',
+  'Library/Application Support/BraveSoftware',
+  'Library/Application Support/Microsoft Edge',
+  'Library/Application Support/Arc'
+]
+
+/** Whether `inner` is `outer` or lies under it, lexically (case-insensitive on macOS and Windows). */
+function isAtOrUnder(inner: string, outer: string): boolean {
+  const fold = process.platform === 'darwin' || process.platform === 'win32'
+  const rel = relative(fold ? outer.toLowerCase() : outer, fold ? inner.toLowerCase() : inner)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+/** {@link isSecretStorePath} for one spelling of the location. */
+function isSecretStoreLocation(abs: string, roots: readonly string[], homes: readonly string[]): boolean {
+  if (isSensitivePath(abs)) return true
+  // Another process's environment (Linux): it holds whatever secrets that process
+  // was started with, which the sandbox's own scrubbed environment doesn't.
+  if (/^\/proc\/[^/]+\/environ$/.test(abs)) return true
+  const inRoots = roots.some((r) => isAtOrUnder(abs, r))
+  for (const home of homes) {
+    for (const dir of SECRET_STORE_DIRS) {
+      const store = join(home, ...dir.split('/'))
+      if (isAtOrUnder(abs, store)) return true
+      // A folder that holds a store (the home directory, `~/.config`, `/`) exposes it
+      // to a listing or a recursive search, unless the user opened that folder as the
+      // project, where reading it is the job.
+      if (!inRoots && isAtOrUnder(store, abs)) return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether an absolute path is, or may expose, a secret store: a credential file
+ * ({@link isSensitivePath}), a location inside one of the home directory's credential,
+ * keychain, or browser folders, a folder that holds one (the home directory itself,
+ * `~/.config`, `/`) outside the project `roots`, or another process's environment.
+ * Judged as written and where symlinks lead, so a link in a cloned repository that
+ * points into `~/.aws` counts too. This is what a sandboxed shell command asks before
+ * reading: the OS sandbox already refuses writes outside the project and network off
+ * the allowlist, but reads are open, so this is the read the user is asked about.
+ */
+export function isSecretStorePath(abs: string, roots: readonly string[]): boolean {
+  const home = homedir()
+  const realHome = realLocation(home)
+  const homes = realHome && realHome !== home ? [home, realHome] : [home]
+  if (isSecretStoreLocation(abs, roots, homes)) return true
+  const real = realLocation(abs)
+  return real !== null && real !== abs && isSecretStoreLocation(real, roots, homes)
 }

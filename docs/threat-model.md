@@ -166,7 +166,15 @@ every mode, full auto included:
 - **MCP calls.** "Allow for this chat" covers one server at a time.
 - **GitHub writes**, once per repository; a merge, close, checkout, or repository
   creation always asks.
-- **Commands that reach outside the project** (see below).
+- **Shell reads of a credential store.** Under the OS sandbox with the egress
+  allowlist, a command that names a credential file, shell history, a credential,
+  keychain, or browser folder (`~/.ssh`, `~/.aws`,
+  `~/.config/gh`, a browser profile), or a folder that holds one (`~`, `~/.config`),
+  or that runs from one. Other outside paths don't ask: the sandbox already refuses
+  writes outside the project and network off the allowlist, so a read elsewhere has
+  few ways to leave. With egress set to all domains, any outside path asks instead.
+  Without an OS sandbox every shell command asks (see above). This
+  is one of the text heuristics below, not a boundary.
 
 Once a chat has taken in outside text, saving or deleting a memory and launching a new
 session or schedule also ask in every mode, so an injected instruction can't make
@@ -178,7 +186,8 @@ in [`src/main/agent/permissions.ts`](../src/main/agent/permissions.ts).
 
 **The shell checks are text heuristics.** Houston reads the command the way bash would
 build its words (through quoting, `$(...)`, backticks, `bash -c`, and `eval`) and looks
-for paths outside the project, destructive operations, and writes to protected files.
+for credential stores (or, without an OS sandbox, any path outside the project), destructive
+operations, and writes to protected files.
 This is defense in depth, not the security boundary. A command that computes a path at
 run time is not caught: an interpreter one-liner such as
 `python3 -c "import os; print(open(os.path.join(os.environ['HOME'], '.ssh', 'id_ed25519')).read())"`

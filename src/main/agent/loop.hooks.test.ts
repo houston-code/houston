@@ -850,7 +850,7 @@ describe('hook approve clears only the ordinary prompt', () => {
   })
 
   it.each([
-    ['a workspace-escaping command', 'cat /etc/hosts'],
+    ['a sandboxed read of a credential store', 'cat ~/.aws/credentials'],
     ['a work-discarding command', 'git reset --hard HEAD~3']
   ])('does not skip %s, even in full auto', async (_label, command) => {
     const { events } = await run({

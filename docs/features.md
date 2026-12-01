@@ -179,7 +179,8 @@ Back to the [README](../README.md).
   task's local actions. Permission rules still apply inside either tier: a `deny`
   (including a managed-policy or project one) refuses the subagent's call, and an
   `ask` rule, a credential-file read (a `.env`, a private key), or a shell
-  command that names a path outside the project asks you first, just as it would
+  command that reads a credential store (`~/.aws`, `~/.ssh`, the home folder as
+  a whole) asks you first, just as it would
   for the main agent. Either tier can also fetch public URLs and
   search the web, with every network request routed back to you as its own
   per-destination approval prompt (and shown live in the transcript); a
