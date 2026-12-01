@@ -2781,7 +2781,9 @@ describe('startRun', () => {
           onApproval: (_id, decide) => decide('allow'),
           onQuestion: (_id, answer) => answer(GIT_GUARD_UNDO)
         })
-        expect(approvals(r)).toEqual([])
+        // Nothing asked about the control file before it ran (a host without a sandbox
+        // may still ask for unconfined shell consent).
+        expect(approvals(r).filter((a) => a.protectedWrite || a.sensitiveWrite)).toEqual([])
         const questions = r.events.flatMap((e) => (e.type === 'tool_question' ? [e.question] : []))
         expect(questions).toHaveLength(1)
         expect(questions[0]).toContain('new .vscode/tasks.json')

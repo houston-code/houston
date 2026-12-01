@@ -134,7 +134,8 @@ describe('ControlSnapshotter', () => {
     expect(c.entries.get(join(ws, '.envrc'))!.hash).toBe(gitBlobId('two'))
   })
 
-  it('fingerprints entries past the cap together, so a change among them still shows', async () => {
+  // Writes and walks two thousand files: slow on a busy macOS or Windows runner.
+  it('fingerprints entries past the cap together, so a change among them still shows', { timeout: 60_000 }, async () => {
     for (let i = 0; i <= MAX_CONTROL_ENTRIES; i++) put(`.houston/skills/s${String(i).padStart(5, '0')}.md`, 'x')
     const s = new ControlSnapshotter()
     const before = await s.snapshot(ws)
@@ -158,7 +159,7 @@ describe('diffControl', () => {
     const before = of({ '.envrc': entry('a'), '.mcp.json': entry('b'), '.husky/pre-commit': entry('c', 0o644) })
     const after = of({ '.envrc': entry('a2'), '.vscode/tasks.json': entry('d'), '.husky/pre-commit': entry('c', 0o755) })
     const changes = diffControl(ws, before, after)
-    expect(changes.map((c) => [c.file.slice(ws.length + 1), !!c.before, !!c.after])).toEqual([
+    expect(changes.map((c) => [c.file.slice(ws.length + 1).replace(/\\/g, '/'), !!c.before, !!c.after])).toEqual([
       ['.envrc', true, true],
       ['.mcp.json', true, false],
       ['.vscode/tasks.json', false, true]
