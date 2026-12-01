@@ -4,7 +4,7 @@ import type { DoctorFacts } from '@shared/doctor'
 import { getSettings } from './store'
 import { getUserDataDir } from './userData'
 import { getMcpStatuses } from './mcp/manager'
-import { activeBackendId, isSandboxed } from './sandbox'
+import { sandboxStatus } from './sandbox'
 import { providerKeyEnvVars } from '@shared/provider-keys'
 import { LspManager } from './agent/lsp/manager'
 import { rootUsesLanguage, serverRegistry } from './agent/lsp/servers'
@@ -83,7 +83,7 @@ export function gatherDoctorFacts(
     platform: `${process.platform} ${process.arch}`,
     cwd,
     settingsPath: join(getUserDataDir(), 'settings.json'),
-    sandbox: { backend: activeBackendId(), enforced: isSandboxed() },
+    sandbox: sandboxStatus(),
     providers: s.providers.map((p) => {
       // The cause of "I set my key and nothing changed": an env var silently
       // outranks the stored one.

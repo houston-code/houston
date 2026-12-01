@@ -36,6 +36,16 @@ Grab the artifact for your platform:
 > exempt:** it's a pure-JS bundle with no native addon and no bundled binaries, so it runs
 > on any platform with Node ≥ 22, Alpine/musl included.
 >
+> **Linux: the shell sandbox needs bubblewrap and user namespaces.** Install `bubblewrap`
+> (`sudo apt install bubblewrap`). On **Ubuntu 24.04 and later** that is not enough:
+> AppArmor's default `kernel.apparmor_restrict_unprivileged_userns=1` stops bubblewrap
+> from building its sandbox, so shell commands run **unconfined** (the app then asks
+> before each one). Run `houston doctor` after installing: if the shell sandbox says
+> `NOT enforced`, it names the cause and the fix. The two fixes (an AppArmor profile for
+> `/usr/bin/bwrap`, or relaxing the sysctl) and what each costs are in
+> [Sandboxing: Linux](sandboxing.md#linux-bubblewrap-and-apparmors-user-namespace-restriction).
+> Inside a Docker container bubblewrap can't confine either.
+>
 > **Both mac arches update from one feed.** arm64 and Intel build on separate
 > runners, and electron-builder emits one `latest-mac.yml` per build, and naively publishing
 > both would clobber one another ([electron-builder#5592](https://github.com/electron-userland/electron-builder/issues/5592)).

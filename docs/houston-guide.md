@@ -275,6 +275,10 @@ Each model round's text is written once that round has finished.
   with `--on-approval allow` is an "Allow once", so the command runs without network.
   Pass `--allow-shell-network` to let shell commands reach the network for the run
   under any policy (see "Shell sandbox and network").
+- **No sandbox.** Where the OS sandbox can't confine shell commands (Windows, or Linux
+  where bubblewrap is missing or blocked), a headless run refuses them, `--full-auto`
+  included. `--allow-unconfined-shell` lets them run unconfined, after a warning (see
+  "Shell sandbox and network").
 
 #### Prompt from stdin
 
@@ -2620,7 +2624,9 @@ The sandbox can read your whole filesystem, so a few controls hold even in full 
   job) or change Houston's own settings for the folder. A file edit or a shell command
   that writes one (`echo x > .envrc`, `cp t.json .vscode/tasks.json`) asks in every
   mode, and "Allow for this chat" doesn't cover it. Only an `allow` rule for that path skips
-  the prompt ("Always allow" on the prompt saves one for the exact file).
+  the prompt ("Always allow" on the prompt saves one for the exact file). A command
+  that writes one without naming it is checked after it runs; see "Control files a
+  command writes" below.
 - **Git hooks and settings that run programs.** See "Git hooks and settings" below.
 
 ### Git hooks and settings
@@ -2661,6 +2667,30 @@ The check runs after the command, so a program that a shell prompt ran in the mo
 between the command finishing and the question appearing has already run. A background
 command is checked when its output is read, when the agent waits for it, when it is
 stopped, and when you move a running command to the background.
+
+### Control files a command writes
+
+A command can also write a project control file without naming it: a dependency's
+install script that adds `.vscode/tasks.json` with a task that runs when you open the
+folder, say, or a generator that writes `.envrc`. Nothing asks before such a command,
+so Houston checks afterwards, the same way and at the same moments as for git:
+
+- **A new, changed, or removed control file pauses once** and lists it (with its first
+  lines): anything under `.vscode/`, `.idea/`, `.husky/`, `.devcontainer/`,
+  `.github/workflows/`, `.github/actions/`, or `.houston/`, and `.envrc` or `.mcp.json`,
+  at the top of the project. **Undo** removes what's new and puts back what changed or
+  was removed; **Keep** leaves it, and the reply says how to remove it by hand later.
+  A change to git settings from the same command is in the same question.
+- **Headless runs and runs nobody is watching** undo it and say so.
+- **Not asked about:** the shims husky generates in `.husky/_/` when you install
+  dependencies (noted in the reply instead), files a `git checkout`, `git switch`, or
+  `git reset` brings back from history that existed before the run, and a file an edit
+  or command you just approved wrote. JetBrains' own files that change while the IDE is
+  open (`.idea/workspace.xml` and similar) aren't watched.
+- **Only the top of the project.** A `.vscode/` folder or `.envrc` in a subfolder isn't
+  checked after commands (editing one still asks).
+- **Your own edits count too.** If you save `.vscode/settings.json` in your editor while
+  the agent works, Houston asks about it after the agent's next command; choose Keep.
 
 ### Network calls in full auto
 
@@ -2721,9 +2751,10 @@ denies the command.
 
 ### Which mode a new install starts in
 
-- **Full auto** where the sandbox confines shell commands: macOS, and Linux with
-  bubblewrap.
-- **Ask every time** where it can't (Windows, or Linux without bubblewrap), since
+- **Full auto** where the sandbox confines shell commands: macOS, and Linux where
+  bubblewrap works.
+- **Ask every time** where it can't (Windows, or Linux where bubblewrap is missing or
+  blocked, such as a stock Ubuntu 24.04), since
   every command would run unconfined.
 
 An existing install keeps the mode it last used. The desktop app and the terminal
@@ -4053,12 +4084,37 @@ default.
 | Platform | Sandbox |
 | --- | --- |
 | macOS | Seatbelt (`sandbox-exec`) |
-| Linux | bubblewrap (an unprivileged user namespace), when available |
-| Windows | none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never silently auto-approves one. |
+| Linux | bubblewrap (an unprivileged user namespace), when it works on the host. Not on a stock Ubuntu 24.04 or later: see below. |
+| Windows | none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never auto-approves one: a headless run refuses them unless you pass `--allow-unconfined-shell`. |
 
 Where shell commands run unconfined, every approval for one says so, in the app, the
 terminal, and an editor, next to any other warning that applies (such as a command that
 changes a credential file).
+
+**Linux: when bubblewrap can't confine.** bubblewrap needs the `bubblewrap` package and
+permission to create user namespaces. On **Ubuntu 24.04 and later**, AppArmor's default
+setting (`kernel.apparmor_restrict_unprivileged_userns=1`) blocks that, so out of the
+box shell commands there run **unconfined**. It also can't confine inside a Docker or
+Podman container. To see whether it confines on your machine, run `houston doctor` (or
+`/doctor`): when the shell sandbox says `NOT enforced`, it names the cause and the fix.
+The app's **No sandbox** badge shows the same on hover. The two fixes for Ubuntu:
+
+- **An AppArmor profile that lets `/usr/bin/bwrap` create user namespaces**
+  (recommended; newer Ubuntu releases ship such profiles). The restriction stays on for
+  every other program, but any local program can use `bwrap` to get a namespace.
+- **Turn the restriction off:** `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`
+  (add it under `/etc/sysctl.d/` to keep it after a reboot). Simpler, but every program
+  can create user namespaces again, which is the kernel attack surface Ubuntu restricted.
+
+Restart Houston after either. The full steps, including the profile to paste, are in
+`docs/sandboxing.md` in the Houston repository.
+
+A headless run (`houston -p`) on a host with no working sandbox **refuses shell
+commands**, even under `--full-auto`, and says so on stderr before the run starts, with
+the cause and fix. To run them anyway, unconfined and with your full user access, pass
+`--allow-unconfined-shell` together with `--full-auto` (or `--on-approval allow`); the
+run then prints a loud warning instead. Its `--json` init line carries `sandbox` (with
+`enforced: false`) and `allowUnconfinedShell`.
 
 The structured file tools stay confined to the project on every platform.
 

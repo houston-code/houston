@@ -90,6 +90,16 @@ export const CLI_FLAGS: readonly CliFlag[] = [
     ]
   },
   {
+    names: ['--allow-unconfined-shell'],
+    kind: 'switch',
+    label: '--allow-unconfined-shell',
+    help: [
+      '(-p) where no OS sandbox works (Windows, a blocked',
+      'bubblewrap), let approved shell commands run unconfined',
+      '(default: refused; see houston doctor)'
+    ]
+  },
+  {
     names: ['--json'],
     kind: 'switch',
     label: '--json',

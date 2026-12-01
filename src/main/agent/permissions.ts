@@ -827,6 +827,16 @@ export function shellWritesProtectedPath(command: string, roots: string[]): bool
   return shellWritesPathMatching(command, (p) => isProtectedControlPath(p, roots))
 }
 
+/**
+ * Whether a `run_shell` command writes a path `hit` accepts, read the way the
+ * `shellWrites…Path` tripwires read it (redirections, file-writing commands, in-place
+ * edits). The git guard uses it to tell which control files a command the user
+ * approved as a protected write named (see reviewGitChanges' `approvedFile`).
+ */
+export function shellWritesPathWhere(command: string, hit: (path: string) => boolean): boolean {
+  return shellWritesPathMatching(command, hit)
+}
+
 /** The shared reading behind the two `shellWrites…Path` tripwires: does a write name a path `hit` flags? */
 function shellWritesPathMatching(command: string, hit: (path: string) => boolean): boolean {
   for (const segment of splitShellCommand(command)) {

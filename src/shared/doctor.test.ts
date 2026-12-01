@@ -51,6 +51,20 @@ describe('buildDoctorReport — terminal group is client-specific', () => {
     expect(sandbox.status).toBe('warn')
     expect(sandbox.detail).toContain('NOT enforced')
   })
+
+  it('names the cause and the fix when the host knows why the sandbox is off', () => {
+    const f = facts({
+      sandbox: {
+        backend: 'unsandboxed',
+        enforced: false,
+        reason: { cause: 'apparmor-userns', summary: 'AppArmor blocks user namespaces', fix: 'add a profile for bwrap' }
+      }
+    })
+    const sandbox = buildDoctorReport(f).groups.find((g) => g.title === 'Sandbox')!.checks[0]
+    expect(sandbox.status).toBe('warn')
+    expect(sandbox.detail).toBe('NOT enforced on this host (unsandboxed): AppArmor blocks user namespaces')
+    expect(sandbox.fix).toBe('add a profile for bwrap. Until then shell commands run unconfined')
+  })
 })
 
 describe('buildDoctorReport — language servers', () => {

@@ -70,6 +70,15 @@ describe('sandbox barrel backend resolution', () => {
     expect(sandboxed).toBe(expected.sandboxed)
   })
 
+  it('sandboxStatus reports the active backend, with a reason only when it does not confine', async () => {
+    const sandbox = await import('./index')
+    const status = sandbox.sandboxStatus()
+    expect(status.backend).toBe(sandbox.activeBackendId())
+    expect(status.enforced).toBe(sandbox.isSandboxed())
+    if (status.enforced || process.platform !== 'linux') expect(status.reason).toBeUndefined()
+    else expect(status.reason?.summary).toBeTruthy()
+  })
+
   it('prepareSandbox does nothing once a backend is chosen', async () => {
     const sandbox = await import('./index')
     const id = sandbox.activeBackendId()

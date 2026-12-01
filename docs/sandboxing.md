@@ -9,7 +9,7 @@ confinement that isn't there.
 | Platform | Backend | Confined? | Mechanism |
 |----------|---------|-----------|-----------|
 | macOS | Seatbelt | Yes | `sandbox-exec` with a generated profile |
-| Linux | bubblewrap | Yes (when `bwrap` is usable) | unprivileged user namespace |
+| Linux | bubblewrap | Yes (when `bwrap` is usable; **not** on a stock Ubuntu 24.04+ host, see [below](#linux-bubblewrap-and-apparmors-user-namespace-restriction)) | unprivileged user namespace |
 | Windows | none | **No** | runs unconfined; consent-gated (see below) |
 
 Code: [`src/main/sandbox/`](../src/main/sandbox/): `select.ts` (backend choice + honest
@@ -109,6 +109,90 @@ Seatbelt API that `sandbox-exec` wraps (`sandbox_init`, also deprecated) from a 
 helper, or running commands in a lightweight Linux VM through Apple's Virtualization
 framework and confining them there with bubblewrap, at the cost of a VM per workspace
 and a Linux toolchain instead of the host's.
+
+## Linux: bubblewrap and AppArmor's user-namespace restriction
+
+bubblewrap builds its sandbox from an unprivileged user namespace. Ubuntu 23.10 added an
+AppArmor switch that restricts those, and it is **on by default from Ubuntu 24.04**
+(`kernel.apparmor_restrict_unprivileged_userns=1`). With it on, `bwrap` starts but can't
+finish setting up its network namespace:
+
+```text
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+```
+
+So on a stock Ubuntu 24.04 or later host **Houston's shell sandbox confines nothing**
+until you change one of the two settings below. Houston probes for this at startup and
+never claims confinement it doesn't have:
+
+- `houston doctor` (and `/doctor`, `/status`) reports the shell sandbox as
+  `NOT enforced`, names the cause (AppArmor's restriction, bubblewrap not installed,
+  user namespaces switched off, or running in a container), and gives the fix.
+- The app shows **No sandbox** beside the approval mode, with the cause and fix on
+  hover, and asks before every shell command, full auto included.
+- A headless run (`houston -p`) refuses unconfined shell commands, `--full-auto`
+  included, and says so on stderr with the cause and fix. Only
+  `--allow-unconfined-shell` (with `--full-auto` or `--on-approval allow`) lets them
+  run, after a loud warning. Its `--json` init line carries a `sandbox` object
+  (`enforced: false`, plus `reason`).
+
+Check your host with:
+
+```bash
+cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns   # 1 = restricted
+bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-net --die-with-parent /bin/sh -c 'echo ok'
+```
+
+Pick one fix, then restart Houston (the probe runs once per process).
+
+**Option 1 (recommended): an AppArmor profile that lets `bwrap` create user namespaces.**
+This is how Ubuntu itself handles programs that need them (browsers, Flatpak), and newer
+Ubuntu releases ship such profiles. Create `/etc/apparmor.d/bwrap`:
+
+```text
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}
+```
+
+and load it with `sudo apparmor_parser -r /etc/apparmor.d/bwrap`. It persists across
+reboots. *Cost:* the restriction stays on for every other program, but any local
+process can now run `/usr/bin/bwrap` to get a user namespace, so it reopens part of the
+kernel attack surface the restriction exists to shrink, through that one binary. The
+profile matches only `/usr/bin/bwrap`; Houston runs the first `bwrap` on an absolute
+`PATH` entry, so keep that the distribution's package.
+
+**Option 2: turn the restriction off.**
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+# keep it after a reboot:
+echo 'kernel.apparmor_restrict_unprivileged_userns=0' | sudo tee /etc/sysctl.d/60-apparmor-userns.conf
+```
+
+*Cost:* every unprivileged program can create user namespaces again, as on Ubuntu 22.04
+and most other distributions. Several Linux local privilege-escalation bugs have needed
+one, which is why Ubuntu added the switch. Simpler than option 1, broader in effect.
+Houston's own CI does this on its throwaway `linux-sandbox` runner
+(`.github/workflows/ci.yml`).
+
+Other cases the probe reports:
+
+- **bubblewrap not installed:** `sudo apt install bubblewrap` (or your distribution's
+  package).
+- **User namespaces switched off** (`kernel.unprivileged_userns_clone=0` on older
+  Debian kernels, or `user.max_user_namespaces=0`): turn them back on with `sysctl`.
+- **Inside a container** (Docker, Podman): the container runtime's seccomp profile
+  blocks the namespaces bubblewrap needs, and fixing the host's AppArmor doesn't
+  change that. Run Houston on the host, or treat the container as the sandbox and
+  approve commands with that in mind. Loosening the container's seccomp or AppArmor
+  confinement to let bubblewrap work weakens the container itself, so Houston doesn't
+  suggest it.
 
 ## File tools: containment that holds while a shell runs (all backends)
 
@@ -250,6 +334,76 @@ breaking routine setup. It could come back as an opt-in strict mode.
   the agent wrote.
 - **Hooks outside `.git`** (a `core.hooksPath` folder in the project) are project
   files: they show up in `git status` unless ignored, and run only on commit or push.
+  `.husky/` is also watched as a control file (next section).
+
+## Project control files (all backends)
+
+The same goes for files in the project itself that another program runs, unconfined,
+later: `.vscode/` (a task with `runOptions.runOn: folderOpen` runs when the folder
+opens), `.idea/`, `.devcontainer/`, `.husky/` (git hooks through `core.hooksPath`),
+`.envrc` (direnv runs it on `cd`), `.mcp.json` (MCP servers an editor or agent
+launches), `.github/workflows/` and `.github/actions/` (CI that runs with the
+repository's secrets once pushed), and `.houston/` (Houston's own hooks, MCP servers,
+rules, and plugins for the folder). The sandbox keeps the project writable, so a
+command can write them. A file edit, or a shell command that names one of these paths,
+already asks before it runs in every mode (`isProtectedControlPath`,
+`shellWritesProtectedPath`). A command that doesn't name the path, such as a
+dependency's `postinstall` writing `.vscode/tasks.json` during `npm install`, ran
+without a prompt and without any report until this check.
+
+### What Houston does
+
+**Detect after each command, ask, and undo on request**, through the git guard above
+([`src/main/agent/controlFiles.ts`](../src/main/agent/controlFiles.ts)). Each snapshot
+also records, for each root, the control paths at its top level: every file and link
+under those folders (by git blob id, kept for undo when small) and the two files. It
+runs at the same points as the git check (each foreground `run_shell`, each read of,
+wait on, or stop of a background shell, a command moved to the background, each
+verify-on-stop command, writable subagents' commands, and file edits to those paths),
+and a change is handled the same way:
+
+- **A new, changed, or removed file** pauses the run once with Undo and Keep, together
+  with any git change from the same command. Undo removes what is new (and folders it
+  created), and puts back the old bytes, mode, or link target of what changed or was
+  removed. It only walks plain folders inside the root, so a folder swapped for a link
+  to somewhere else can't steer it, and it leaves a file that changed again since it was
+  reported (an edit of the user's own). Headless runs undo without asking.
+- **Husky's generated shims** in `.husky/_/` (its `.gitignore`, the per-hook shim, the
+  `husky.sh` notice, and the `h` runner when it matches the installed husky byte for
+  byte) are noted, not asked about, so a husky project's first `npm install` doesn't
+  pause. A hook script in `.husky/` itself is asked about.
+- **History from before the run** isn't asked about: a file that only goes back to what
+  the HEAD commit holds, when that commit was reachable from a ref at the run's first
+  snapshot (`git checkout`, `git switch`, `git reset` to existing history). A commit
+  made during the run doesn't count, so committing a planted file and checking it out
+  is still reported.
+- **A protected write the user approved** isn't asked about again: what a file edit
+  wrote at its path, and the control files a shell command named in the write its
+  approval prompt was about. Anything else the same command changed is asked about.
+
+Cost: one `readdir` of each root and an `lstat` per entry under the control folders;
+a file is read again only when its size, times, inode, or mode changed. Git runs once
+per run to list the ref tips at the first snapshot, and again only when a control file
+changed, to check it against history.
+
+### What remains
+
+- **The window**, as for git: a program that acts on the file between the command
+  finishing and the question appearing (an editor already open on the folder that
+  reloads `tasks.json`) has seen it.
+- **Only the top of each root.** A `.vscode/` or `.envrc` in a subfolder (a nested
+  package) isn't snapshotted; the file tools and the shell tripwire still ask for one.
+  direnv runs a nested `.envrc` when you `cd` into that folder.
+- **Left out on purpose:** `.houston/worktrees/` (Houston's own checkouts) and the files
+  a JetBrains IDE rewrites on its own while the project is open (`.idea/workspace.xml`,
+  `.idea/shelf/`, `.idea/dataSources*`, `.idea/httpRequests/`,
+  `.idea/usage.statistics.xml`), which would otherwise pause after every command.
+- **Limits.** Past 2,000 entries per root, the rest are fingerprinted together by path
+  and metadata (a change there is reported, but can't be undone automatically); past
+  20,000, changes go unseen. A file over 256 KB is fingerprinted by metadata and can't
+  be restored by Undo.
+- **Your own edits during a run** (saving `.vscode/settings.json` in your editor while
+  the agent works) are reported at the agent's next command; Keep them.
 
 ## Language servers
 
