@@ -4,6 +4,7 @@ import {
   parseMcpToolName,
   isMcpToolName,
   sanitizeServerId,
+  remoteMcpUrlProblem,
   flattenMcpContent,
   MAX_EMBEDDED_RESOURCE_CHARS,
   MAX_MCP_IMAGES,
@@ -310,5 +311,31 @@ describe('buildElicitationContent', () => {
     expect(buildElicitationContent(fields, { name: 'a', color: 'green' })).toEqual({
       error: '"color" must be one of: Red, Blue.'
     })
+  })
+})
+
+describe('remoteMcpUrlProblem', () => {
+  it('accepts http and https URLs, trimming whitespace', () => {
+    expect(remoteMcpUrlProblem('https://example.com/mcp')).toBeNull()
+    expect(remoteMcpUrlProblem('http://localhost:3000/mcp')).toBeNull()
+    expect(remoteMcpUrlProblem('  HTTPS://Example.com/mcp  ')).toBeNull()
+  })
+
+  it('names a missing scheme, the slip that made fetch fail with "Failed to parse URL"', () => {
+    expect(remoteMcpUrlProblem('example.com/mcp')).toBe('the URL must start with http:// or https://')
+    expect(remoteMcpUrlProblem('localhost:3000/mcp')).toBe('the URL must start with http:// or https://')
+  })
+
+  it('rejects schemes other than http and https', () => {
+    expect(remoteMcpUrlProblem('ftp://example.com/mcp')).toBe('the URL must start with http:// or https://')
+    expect(remoteMcpUrlProblem('file:///etc/passwd')).toBe('the URL must start with http:// or https://')
+    expect(remoteMcpUrlProblem('javascript:alert(1)')).toBe('the URL must start with http:// or https://')
+  })
+
+  it('calls a URL with a scheme that still does not parse invalid, and an empty one empty', () => {
+    expect(remoteMcpUrlProblem('https://')).toBe('the URL is not valid')
+    expect(remoteMcpUrlProblem('https://exa mple.com')).toBe('the URL is not valid')
+    expect(remoteMcpUrlProblem('')).toBe('the URL is empty')
+    expect(remoteMcpUrlProblem('   ')).toBe('the URL is empty')
   })
 })

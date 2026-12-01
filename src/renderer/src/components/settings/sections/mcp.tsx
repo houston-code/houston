@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppSettings, McpServerConfig, McpServerStatus } from '@shared/types'
-import { sanitizeServerId } from '@shared/mcp'
+import { remoteMcpUrlProblem, sanitizeServerId } from '@shared/mcp'
 import { serverIdProblem } from '@shared/mcpCatalog'
 import { HeadersField, SettingsSection } from '../fields'
 import type { SettingsCtx } from '../context'
@@ -189,6 +189,11 @@ export function McpServersSection({ ctx }: { ctx: SettingsCtx }): JSX.Element {
           sv.id,
           servers.filter((_, idx) => idx !== i).map((other) => other.id)
         )
+        // Flag a URL that can't connect while it is being typed, but not an empty one:
+        // a fresh row starts blank. Autosave keeps every keystroke, so this warns rather
+        // than blocking the save.
+        const urlProblem =
+          (transport === 'http' || transport === 'sse') && sv.url?.trim() ? remoteMcpUrlProblem(sv.url) : null
         return (
           <div className="mcp-server" key={i}>
             <div className="mcp-server__row">
@@ -247,7 +252,13 @@ export function McpServersSection({ ctx }: { ctx: SettingsCtx }): JSX.Element {
                   placeholder="url (e.g. https://example.com/mcp)"
                   value={sv.url ?? ''}
                   onChange={(e) => patchServer(i, { url: e.target.value })}
+                  aria-invalid={urlProblem ? true : undefined}
                 />
+                {urlProblem && (
+                  <p className="field__hint field__hint--warn">
+                    {urlProblem.charAt(0).toUpperCase() + urlProblem.slice(1)}. Example: https://example.com/mcp
+                  </p>
+                )}
                 <HeadersField
                   className="mcp-server__args"
                   label={`Server ${sv.id || i + 1} headers`}

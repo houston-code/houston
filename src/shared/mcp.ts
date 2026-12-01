@@ -44,6 +44,25 @@ export function sanitizeServerId(id: string): string {
 }
 
 /**
+ * What is wrong with a remote (http/sse) MCP server's URL, as a short lowercase
+ * phrase, or null when it is a usable http(s) URL. Catches the common slip of
+ * leaving the scheme off (`example.com/mcp`), which `fetch` would otherwise reject
+ * with a bare "Failed to parse URL" on every run.
+ */
+export function remoteMcpUrlProblem(url: string): string | null {
+  const text = url.trim()
+  if (!text) return 'the URL is empty'
+  let parsed: URL
+  try {
+    parsed = new URL(text)
+  } catch {
+    return /^[a-z][a-z\d+.-]*:\/\//i.test(text) ? 'the URL is not valid' : 'the URL must start with http:// or https://'
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return 'the URL must start with http:// or https://'
+  return null
+}
+
+/**
  * Parse a textarea of "Name: value" lines into a map, plus the non-blank lines that
  * could not be read (no separator, or nothing before it), so an editor can keep and
  * flag them instead of silently dropping them. Keys and values are trimmed.

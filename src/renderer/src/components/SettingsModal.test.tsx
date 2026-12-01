@@ -1946,6 +1946,25 @@ describe('SettingsModal', () => {
     expect(screen.queryByPlaceholderText('tool (or *)')).toBeNull()
   })
 
+  it('warns under a remote MCP server URL that has no http:// or https://', () => {
+    installApi()
+    renderModal({
+      mcpServers: [{ id: 'example', name: 'example', transport: 'http', command: '', url: 'example.com/mcp', enabled: true }]
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'MCP Servers' }))
+    const field = screen.getByRole('textbox', { name: 'Server example URL' })
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('The URL must start with http:// or https://. Example: https://example.com/mcp')).toBeInTheDocument()
+
+    fireEvent.change(field, { target: { value: 'https://example.com/mcp' } })
+    expect(field).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByText(/must start with http/)).toBeNull()
+
+    // A blank URL (a row just added) is not flagged.
+    fireEvent.change(field, { target: { value: '' } })
+    expect(screen.queryByText(/must start with http|URL is empty/)).toBeNull()
+  })
+
   it('signs a remote MCP server in via OAuth (saves first, then flips to Sign out)', async () => {
     const remote = {
       id: 'linear',
