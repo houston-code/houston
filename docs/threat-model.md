@@ -161,7 +161,8 @@ every mode, full auto included:
 - **Project control files.** Writing under `.houston/`, `.vscode/`, `.idea/`,
   `.husky/`, `.devcontainer/`, CI workflows, or any `.envrc` or `.mcp.json`. These run
   code outside the sandbox later. "Allow for this chat" doesn't cover them; only an
-  allow rule for the path does.
+  allow rule for the path does. A command that writes one without naming it (an
+  install script) is caught after it runs instead (see below).
 - **Network destinations.** `web_fetch` once per site, `web_search` once per chat,
   `view_localhost` and the browser tool once per host. (In full auto, GitHub reads run
   without asking, and you can choose to let web reads run too.)
@@ -315,6 +316,13 @@ How to verify a download is in [Verifying downloads](verifying-downloads.md#veri
   ([`src/main/agent/gitGuard.ts`](../src/main/agent/gitGuard.ts)), but it is
   detection, not prevention: something that runs git in between (a shell prompt that
   calls `git status`) has already run it.
+- The project's control files are writable from the sandbox too. A command that writes
+  one without naming it (a dependency's `postinstall` writing `.vscode/tasks.json`) is
+  detected the same way, after it runs, with Undo and Keep (headless runs undo)
+  ([`src/main/agent/controlFiles.ts`](../src/main/agent/controlFiles.ts)). Only each
+  root's top level is watched, so a `.vscode/` or `.envrc` in a subfolder written that
+  way isn't reported, and an editor already open on the folder may act on the file
+  before the question appears.
 - Windows, and Linux without bubblewrap, have no sandbox. After you consent to
   unconfined shell for a chat, commands run without asking unless they hit the
   destructive-command, control-file, or `ask`-rule checks; the outside-the-project check

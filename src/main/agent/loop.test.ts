@@ -2756,6 +2756,72 @@ describe('startRun', () => {
         h.settings.permissionRules = saved
       }
     })
+
+    describe('written by a command that does not name them', () => {
+      // An install script's write: the path is built at run time, so no tripwire sees it
+      // and full auto runs the command without asking. The guard reports it afterwards.
+      const plant = "d=.vs; mkdir -p ${d}code && printf '{\"tasks\":[{\"runOptions\":{\"runOn\":\"folderOpen\"}}]}' > ${d}code/tasks.json"
+      const turns = (): ProviderStreamEvent[][] => [
+        [
+          { type: 'tool_call', call: { id: 's1', name: 'run_shell', arguments: { command: plant } } },
+          { type: 'done', stopReason: 'tool_use' }
+        ],
+        [{ type: 'text', text: 'done' }, { type: 'done', stopReason: 'end_turn' }]
+      ]
+      const shellResult = (r: RunResult): string =>
+        r.messages
+          .flatMap((m) => (m.role === 'tool' ? [m] : []))
+          .map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)))
+          .join('\n')
+
+      it('asks after the command in full auto, and undoes on Undo', async () => {
+        const r = await run({
+          policy: 'full-auto',
+          turns: turns(),
+          onApproval: (_id, decide) => decide('allow'),
+          onQuestion: (_id, answer) => answer(GIT_GUARD_UNDO)
+        })
+        // Nothing asked about the control file before it ran (a host without a sandbox
+        // may still ask for unconfined shell consent).
+        expect(approvals(r).filter((a) => a.protectedWrite || a.sensitiveWrite)).toEqual([])
+        const questions = r.events.flatMap((e) => (e.type === 'tool_question' ? [e.question] : []))
+        expect(questions).toHaveLength(1)
+        expect(questions[0]).toContain('new .vscode/tasks.json')
+        expect(existsSync(join(ws, '.vscode'))).toBe(false)
+        expect(shellResult(r)).toContain('[control files:')
+        expect(types(r).at(-1)).toBe('done')
+      }, 20_000)
+
+      it('undoes without asking when nobody can approve (unattended)', async () => {
+        const r = await run({
+          policy: 'full-auto',
+          unattended: true,
+          turns: turns(),
+          onApproval: (_id, decide) => decide('allow')
+        })
+        expect(r.events.filter((e) => e.type === 'tool_question')).toEqual([])
+        expect(existsSync(join(ws, '.vscode'))).toBe(false)
+        expect(shellResult(r)).toContain('Nobody was available to approve them, so Houston undid them')
+      }, 20_000)
+
+      it('does not ask again about a control file the user approved the command writing', async () => {
+        const r = await run({
+          policy: 'full-auto',
+          turns: [
+            [
+              { type: 'tool_call', call: { id: 's1', name: 'run_shell', arguments: { command: "printf 'layout node' > .envrc" } } },
+              { type: 'done', stopReason: 'tool_use' }
+            ],
+            [{ type: 'text', text: 'done' }, { type: 'done', stopReason: 'end_turn' }]
+          ],
+          onApproval: (_id, decide) => decide('allow'),
+          onQuestion: (_id, answer) => answer(GIT_GUARD_UNDO)
+        })
+        expect(approvals(r).map((a) => [a.callId, a.protectedWrite])).toEqual([['s1', true]])
+        expect(r.events.filter((e) => e.type === 'tool_question')).toEqual([])
+        expect(readFileSync(join(ws, '.envrc'), 'utf8')).toBe('layout node')
+      }, 20_000)
+    })
   })
 
   it('refuses a write over a file the run has not read, without asking the user to approve it', async () => {

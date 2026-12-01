@@ -334,6 +334,76 @@ breaking routine setup. It could come back as an opt-in strict mode.
   the agent wrote.
 - **Hooks outside `.git`** (a `core.hooksPath` folder in the project) are project
   files: they show up in `git status` unless ignored, and run only on commit or push.
+  `.husky/` is also watched as a control file (next section).
+
+## Project control files (all backends)
+
+The same goes for files in the project itself that another program runs, unconfined,
+later: `.vscode/` (a task with `runOptions.runOn: folderOpen` runs when the folder
+opens), `.idea/`, `.devcontainer/`, `.husky/` (git hooks through `core.hooksPath`),
+`.envrc` (direnv runs it on `cd`), `.mcp.json` (MCP servers an editor or agent
+launches), `.github/workflows/` and `.github/actions/` (CI that runs with the
+repository's secrets once pushed), and `.houston/` (Houston's own hooks, MCP servers,
+rules, and plugins for the folder). The sandbox keeps the project writable, so a
+command can write them. A file edit, or a shell command that names one of these paths,
+already asks before it runs in every mode (`isProtectedControlPath`,
+`shellWritesProtectedPath`). A command that doesn't name the path, such as a
+dependency's `postinstall` writing `.vscode/tasks.json` during `npm install`, ran
+without a prompt and without any report until this check.
+
+### What Houston does
+
+**Detect after each command, ask, and undo on request**, through the git guard above
+([`src/main/agent/controlFiles.ts`](../src/main/agent/controlFiles.ts)). Each snapshot
+also records, for each root, the control paths at its top level: every file and link
+under those folders (by git blob id, kept for undo when small) and the two files. It
+runs at the same points as the git check (each foreground `run_shell`, each read of,
+wait on, or stop of a background shell, a command moved to the background, each
+verify-on-stop command, writable subagents' commands, and file edits to those paths),
+and a change is handled the same way:
+
+- **A new, changed, or removed file** pauses the run once with Undo and Keep, together
+  with any git change from the same command. Undo removes what is new (and folders it
+  created), and puts back the old bytes, mode, or link target of what changed or was
+  removed. It only walks plain folders inside the root, so a folder swapped for a link
+  to somewhere else can't steer it, and it leaves a file that changed again since it was
+  reported (an edit of the user's own). Headless runs undo without asking.
+- **Husky's generated shims** in `.husky/_/` (its `.gitignore`, the per-hook shim, the
+  `husky.sh` notice, and the `h` runner when it matches the installed husky byte for
+  byte) are noted, not asked about, so a husky project's first `npm install` doesn't
+  pause. A hook script in `.husky/` itself is asked about.
+- **History from before the run** isn't asked about: a file that only goes back to what
+  the HEAD commit holds, when that commit was reachable from a ref at the run's first
+  snapshot (`git checkout`, `git switch`, `git reset` to existing history). A commit
+  made during the run doesn't count, so committing a planted file and checking it out
+  is still reported.
+- **A protected write the user approved** isn't asked about again: what a file edit
+  wrote at its path, and the control files a shell command named in the write its
+  approval prompt was about. Anything else the same command changed is asked about.
+
+Cost: one `readdir` of each root and an `lstat` per entry under the control folders;
+a file is read again only when its size, times, inode, or mode changed. Git runs once
+per run to list the ref tips at the first snapshot, and again only when a control file
+changed, to check it against history.
+
+### What remains
+
+- **The window**, as for git: a program that acts on the file between the command
+  finishing and the question appearing (an editor already open on the folder that
+  reloads `tasks.json`) has seen it.
+- **Only the top of each root.** A `.vscode/` or `.envrc` in a subfolder (a nested
+  package) isn't snapshotted; the file tools and the shell tripwire still ask for one.
+  direnv runs a nested `.envrc` when you `cd` into that folder.
+- **Left out on purpose:** `.houston/worktrees/` (Houston's own checkouts) and the files
+  a JetBrains IDE rewrites on its own while the project is open (`.idea/workspace.xml`,
+  `.idea/shelf/`, `.idea/dataSources*`, `.idea/httpRequests/`,
+  `.idea/usage.statistics.xml`), which would otherwise pause after every command.
+- **Limits.** Past 2,000 entries per root, the rest are fingerprinted together by path
+  and metadata (a change there is reported, but can't be undone automatically); past
+  20,000, changes go unseen. A file over 256 KB is fingerprinted by metadata and can't
+  be restored by Undo.
+- **Your own edits during a run** (saving `.vscode/settings.json` in your editor while
+  the agent works) are reported at the agent's next command; Keep them.
 
 ## Language servers
 
