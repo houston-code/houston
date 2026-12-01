@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Approval modes and permissions | Houston docs</title>
   <meta name="description" content="Approval is layered: a mode for the chat, permission rules that refine it, and guardrails that projects and administrators can add." />
-  <meta name="houston-docs-version" content="v0.13.0" />
+  <meta name="houston-docs-version" content="v0.14.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/approval-modes-and-permissions" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Approval is layered: a mode for the chat, permission rules that refine it, and guardrails that projects and administrators can add.",
   "url": "https://houstoncode.ai/docs/approval-modes-and-permissions",
   "inLanguage": "en",
-  "version": "v0.13.0",
+  "version": "v0.14.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -93,6 +93,7 @@
             <li><a href="#plan-mode">Plan mode</a></li>
             <li><a href="#guardrails-in-full-auto">Guardrails in full auto</a></li>
             <li><a href="#git-hooks-and-settings">Git hooks and settings</a></li>
+            <li><a href="#control-files-a-command-writes">Control files a command writes</a></li>
             <li><a href="#network-calls-in-full-auto">Network calls in full auto</a></li>
             <li><a href="#throwing-away-work-always-asks">Throwing away work always asks</a></li>
             <li><a href="#which-mode-a-new-install-starts-in">Which mode a new install starts in</a></li>
@@ -132,10 +133,10 @@
 <ul>
 <li><strong>Network, per destination.</strong> Approving a fetch to one host doesn't open egress to another. See &quot;Network calls in full auto&quot; below.</li>
 <li><strong>Shell network stays on the allowlist.</strong> Shell commands reach package registries and code hosts (plus any domains you add) through the egress allowlist. When one tries a host that isn't on it, the connection is refused and Houston asks whether to allow that host for this chat. When you allow it, the agent retries the command if that's safe. Blanket outbound access is never automatic: with egress set to &quot;All domains&quot;, shell commands start offline and Houston asks once, the first time one fails for lack of network (the <strong>shell-network consent</strong>).</li>
-<li><strong>Paths outside the project.</strong> A shell command that names one, quoted or not, asks first. <code>/dev/null</code> and the temp directory the sandbox can already write to don't count. A change of directory whose target the command doesn't spell out (a bare <code>cd</code>, <code>cd -</code>, <code>popd</code>, <code>cd &quot;$DIR&quot;</code>) asks too, as does a path climbing out through <code>$PWD</code> or a glob (<code>$PWD/..</code>, <code>.[.]/x</code>), and so does every command while the shell's working directory, which carries over between commands, is outside the project. For a command that names an outside path, an <code>allow</code> rule skips this only when it names that path itself, or is exact for the command. While the working directory is outside the project, no <code>allow</code> rule skips it.</li>
+<li><strong>Shell reads of a credential store.</strong> Under the OS sandbox (macOS, Linux) with the egress allowlist on (the default), a shell command asks first when it names a credential file (a <code>.env</code>, a private key, <code>~/.aws/credentials</code>), shell history, anything inside a credential, keychain, or browser folder (<code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.gnupg</code>, <code>~/.config/gh</code>, <code>~/Library/Keychains</code>, a browser profile), or a folder that holds one (<code>~</code>, <code>~/.config</code>, <code>~/Library/Application Support</code>), quoted or not, and every command asks while the shell's working directory, which carries over between commands, is such a folder. A symlink counts by where it leads. Other paths outside the project don't ask: the sandbox already refuses writes outside the project and network off the allowlist, so sourcing <code>~/.nvm/nvm.sh</code> or reading another checkout runs. An <code>allow</code> rule skips this only when it names that path itself, or is exact for the command; &quot;Allow for this chat&quot; doesn't. With egress set to all domains, where a read could leave for any host, any path outside the project asks instead. Without an OS sandbox (Windows, or Linux without bubblewrap) every shell command asks until you allow shell for the chat, and the prompt says when a command names a path outside the project.</li>
 <li><strong>Reading a credential file</strong> (a <code>.env</code>, a private key, <code>.aws/credentials</code>, and the like) asks, even though reads otherwise never do. &quot;Allow for this chat&quot; on that prompt stops it asking about credential reads for the rest of the conversation, and an <code>allow</code> permission rule opts a path in permanently. A file reached through a symlink counts by where the link leads, so reading <code>notes.txt</code> that points at <code>.env</code> asks too.</li>
 <li><strong>Changing a credential file</strong> asks too: a file edit that writes one, or a shell command that redirects into, copies over, edits in place, or removes one (<code>&gt; .env</code>, <code>cp .env.example .env</code>, <code>sed -i … .env</code>, <code>rm .env</code>). Templates such as <code>.env.example</code> don't count.</li>
-<li><strong>Changing a project control file</strong> asks every time: anything under <code>.houston/</code>, <code>.vscode/</code>, <code>.idea/</code>, <code>.husky/</code>, <code>.devcontainer/</code>, <code>.github/workflows/</code>, or <code>.github/actions/</code>, and any <code>.envrc</code> or <code>.mcp.json</code>. These run code outside the sandbox later (an editor task, a direnv script, a git hook, a Houston plugin, a CI job) or change Houston's own settings for the folder. A file edit or a shell command that writes one (<code>echo x &gt; .envrc</code>, <code>cp t.json .vscode/tasks.json</code>) asks in every mode, and &quot;Allow for this chat&quot; doesn't cover it. Only an <code>allow</code> rule for that path skips the prompt (&quot;Always allow&quot; on the prompt saves one for the exact file).</li>
+<li><strong>Changing a project control file</strong> asks every time: anything under <code>.houston/</code>, <code>.vscode/</code>, <code>.idea/</code>, <code>.husky/</code>, <code>.devcontainer/</code>, <code>.github/workflows/</code>, or <code>.github/actions/</code>, and any <code>.envrc</code> or <code>.mcp.json</code>. These run code outside the sandbox later (an editor task, a direnv script, a git hook, a Houston plugin, a CI job) or change Houston's own settings for the folder. A file edit or a shell command that writes one (<code>echo x &gt; .envrc</code>, <code>cp t.json .vscode/tasks.json</code>) asks in every mode, and &quot;Allow for this chat&quot; doesn't cover it. Only an <code>allow</code> rule for that path skips the prompt (&quot;Always allow&quot; on the prompt saves one for the exact file). A command that writes one without naming it is checked after it runs; see &quot;Control files a command writes&quot; below.</li>
 <li><strong>Git hooks and settings that run programs.</strong> See &quot;Git hooks and settings&quot; below.</li>
 </ul>
 <h2 id="git-hooks-and-settings">Git hooks and settings</h2>
@@ -150,6 +151,15 @@
 <li><strong>Undo puts back only what it listed.</strong> Anything that appears while the question is open (from a background command, say) is asked about at the next check.</li>
 </ul>
 <p>The check runs after the command, so a program that a shell prompt ran in the moment between the command finishing and the question appearing has already run. A background command is checked when its output is read, when the agent waits for it, when it is stopped, and when you move a running command to the background.</p>
+<h2 id="control-files-a-command-writes">Control files a command writes</h2>
+<p>A command can also write a project control file without naming it: a dependency's install script that adds <code>.vscode/tasks.json</code> with a task that runs when you open the folder, say, or a generator that writes <code>.envrc</code>. Nothing asks before such a command, so Houston checks afterwards, the same way and at the same moments as for git:</p>
+<ul>
+<li><strong>A new, changed, or removed control file pauses once</strong> and lists it (with its first lines): anything under <code>.vscode/</code>, <code>.idea/</code>, <code>.husky/</code>, <code>.devcontainer/</code>, <code>.github/workflows/</code>, <code>.github/actions/</code>, or <code>.houston/</code>, and <code>.envrc</code> or <code>.mcp.json</code>, at the top of the project. <strong>Undo</strong> removes what's new and puts back what changed or was removed; <strong>Keep</strong> leaves it, and the reply says how to remove it by hand later. A change to git settings from the same command is in the same question.</li>
+<li><strong>Headless runs and runs nobody is watching</strong> undo it and say so.</li>
+<li><strong>Not asked about:</strong> the shims husky generates in <code>.husky/_/</code> when you install dependencies (noted in the reply instead), files a <code>git checkout</code>, <code>git switch</code>, or <code>git reset</code> brings back from history that existed before the run, and a file an edit or command you just approved wrote. JetBrains' own files that change while the IDE is open (<code>.idea/workspace.xml</code> and similar) aren't watched.</li>
+<li><strong>Only the top of the project.</strong> A <code>.vscode/</code> folder or <code>.envrc</code> in a subfolder isn't checked after commands (editing one still asks).</li>
+<li><strong>Your own edits count too.</strong> If you save <code>.vscode/settings.json</code> in your editor while the agent works, Houston asks about it after the agent's next command; choose Keep.</li>
+</ul>
 <h2 id="network-calls-in-full-auto">Network calls in full auto</h2>
 <p>GitHub reads run without asking: <code>gh_pr_list</code>, <code>gh_pr_view</code>, <code>gh_pr_checks</code>, <code>gh_issue_list</code>, <code>gh_issue_view</code>, <code>gh_run_list</code>, <code>gh_run_view</code>.</p>
 <p>Everything else asks once per destination, and &quot;Allow for this chat&quot; covers only that destination (the prompt says which):</p>
@@ -171,11 +181,11 @@
 <li>removing Docker volumes (<code>docker volume rm</code>, <code>docker compose down -v</code>) and tearing down infrastructure (<code>terraform destroy</code>, <code>kubectl delete namespace</code>)</li>
 </ul>
 <p>Quoting a word, splitting it across lines, or running it through <code>bash -c</code> doesn't hide one. &quot;Allow for this chat&quot; doesn't stop these asking, so the prompt doesn't offer it, and allowing takes a deliberate second step: in the terminal you type <code>yes</code>, in the desktop app you click the allow button a second time (or press <code>Y</code> twice). An <code>allow</code> permission rule skips the prompt only when it is exact for the command, or its pattern names the destructive part (<code>git push --force*</code>): a prefix like <code>git push</code> doesn't. The &quot;Always allow&quot; choice on the prompt saves an exact rule for that command.</p>
-<p>The prompt says when this is why it is asking, and likewise when a command reaches outside the project folder (which also asks in every mode), in the app, the terminal, and an editor. An unattended <code>houston -p</code> run names the reason on the line where it denies the command.</p>
+<p>The prompt says when this is why it is asking, and likewise when a command reads a credential file or folder (which also asks in every mode), in the app, the terminal, and an editor. An unattended <code>houston -p</code> run names the reason on the line where it denies the command.</p>
 <h2 id="which-mode-a-new-install-starts-in">Which mode a new install starts in</h2>
 <ul>
-<li><strong>Full auto</strong> where the sandbox confines shell commands: macOS, and Linux with bubblewrap.</li>
-<li><strong>Ask every time</strong> where it can't (Windows, or Linux without bubblewrap), since every command would run unconfined.</li>
+<li><strong>Full auto</strong> where the sandbox confines shell commands: macOS, and Linux where bubblewrap works.</li>
+<li><strong>Ask every time</strong> where it can't (Windows, or Linux where bubblewrap is missing or blocked, such as a stock Ubuntu 24.04), since every command would run unconfined.</li>
 </ul>
 <p>An existing install keeps the mode it last used. The desktop app and the terminal start in the same saved mode. <code>--approval</code> or <code>--full-auto</code> overrides it for one terminal session (<code>--approval</code> takes <code>plan</code>, <code>ask</code>, <code>auto-edit</code>, or <code>full-auto</code>; any other value stops with a usage error), and a headless run starts in plan unless told otherwise.</p>
 <h2 id="approving-a-call">Approving a call</h2>
@@ -183,7 +193,7 @@
 <ul>
 <li><strong>allow once:</strong> run this one call</li>
 <li><strong>deny:</strong> refuse this one call</li>
-<li><strong>allow for this chat:</strong> auto-approve that kind of tool for the rest of this chat, in this turn and later ones (for a network call, just that one destination, which the prompt names). A few calls get a grant of their own, because each starts work that keeps going without you: <code>schedule_run</code>, <code>spawn_session</code>, and <code>dispatch_writable_agent</code> are each covered only by &quot;Allow for this chat&quot; on that same tool, never by one on a file edit (or on each other). An MCP grant covers that one server's tools, not every server's. The grant is kept in memory only: quitting Houston (the app, or that terminal session) ends it, and deleting the chat forgets it. On a shell command it never grants network: commands still run offline until you answer the separate network question. A few prompts keep asking anyway: a command that reaches outside the project or can throw away work, a memory save after the chat took in outside text, and anything a permission <code>ask</code> rule covers.</li>
+<li><strong>allow for this chat:</strong> auto-approve that kind of tool for the rest of this chat, in this turn and later ones (for a network call, just that one destination, which the prompt names). A few calls get a grant of their own, because each starts work that keeps going without you: <code>schedule_run</code>, <code>spawn_session</code>, and <code>dispatch_writable_agent</code> are each covered only by &quot;Allow for this chat&quot; on that same tool, never by one on a file edit (or on each other). An MCP grant covers that one server's tools, not every server's. The grant is kept in memory only: quitting Houston (the app, or that terminal session) ends it, and deleting the chat forgets it. On a shell command it never grants network: commands still run offline until you answer the separate network question. A few prompts keep asking anyway: a command that reads a credential store or can throw away work, a memory save after the chat took in outside text, and anything a permission <code>ask</code> rule covers.</li>
 <li><strong>always allow / always deny:</strong> save a permission rule so the choice persists across chats and restarts</li>
 </ul>
 <p><strong>Keys in the desktop app.</strong> A waiting approval answers to <code>Y</code> (allow once), <code>A</code> (allow for this chat) and <code>N</code> (deny, with any reason typed in the box below), shown on the buttons. When several prompts wait at once (subagents working in parallel), each says which it is, &quot;Approval 2 of 5&quot;, oldest first; the terminal shows the same count. The keys work whenever you are not typing in a text box. When the prompt appears and the message box is empty and idle, the prompt takes the keyboard, and gives it back once answered. With several prompts waiting, the keys answer the first. The two &quot;always&quot; choices have no key, so a stray key press never saves a rule.</p>
@@ -262,7 +272,7 @@
 </table></div>
 <ul>
 <li>A shell command it can't shorten to a prefix is saved whole, and exact when it holds <code>*</code>, so approving <code>rm *</code> never allows <code>rm -rf ~</code>.</li>
-<li>A command that asks in every mode (it names a path outside the project, or throws away work) is saved whole and exact, so approving <code>git push --force origin x</code> allows that one push. A prefix rule such as <code>git push</code> or <code>git diff</code> never covers those: <code>git push --force</code> or <code>git diff --no-index /dev/null ~/.ssh/id_rsa</code> still asks.</li>
+<li>A command that asks in every mode (it reads a credential store, or throws away work) is saved whole and exact, so approving <code>git push --force origin x</code> allows that one push. A prefix rule such as <code>git push</code> or <code>git diff</code> never covers those: <code>git push --force</code> or <code>git diff --no-index /dev/null ~/.ssh/id_rsa</code> still asks.</li>
 <li>A command that runs whatever follows it is saved whole and exact too: a shell (<code>bash script.sh</code>), <code>eval</code>, <code>ssh</code>, <code>watch</code>, <code>docker run</code> or <code>exec</code>, and <code>kubectl exec</code>, <code>run</code>, or <code>debug</code>. Approving <code>ssh myhost uptime</code> never allows <code>ssh myhost 'anything'</code>.</li>
 <li>A <code>cd</code> into the project needs no rule (an allowed <code>npm install</code> also covers <code>cd src &amp;&amp; npm install</code>), so it's left out. Any other change of directory, such as <code>cd -</code>, <code>popd</code>, <code>cd $DIR</code>, or a <code>cd</code> out of the project, still asks, and is saved whole and exact.</li>
 <li>A shell rule like <code>rm *</code> saved by an earlier version is still a pattern. Tick <strong>Exact</strong> on it to narrow it.</li>
@@ -296,7 +306,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.13.0</p>
+        <p class="docs-version">For v0.14.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
