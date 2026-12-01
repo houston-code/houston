@@ -550,14 +550,17 @@ function readTrimmed(path: string): string | undefined {
 }
 
 /**
- * Why bubblewrap is unusable on this host, from the memoized probe: undefined when the
- * probe has not run or succeeded. Reads a few `/proc/sys` switches, so call it only
- * where the answer is shown (doctor, status, the headless warning). `host` overrides
+ * Why bubblewrap is unusable on this host, from the memoized probe (run now if no probe
+ * has yet): undefined when it succeeded. Reads a few `/proc/sys` switches, so call it
+ * only where the answer is shown (doctor, status, the headless warning). `host` overrides
  * the host reads, for tests.
  */
 export function bwrapUnavailableReason(
   host: Partial<Omit<BwrapDiagnosisInput, 'stderr'>> = {}
 ): SandboxUnavailableReason | undefined {
+  // A caller that reached the unconfined backend some other way (another module
+  // instance chose it) still gets the real reason: memoized, so this spawns at most once.
+  if (cachedProbe === undefined) probeBwrapUsable()
   if (cachedProbe !== false) return undefined
   return diagnoseBwrapFailure({
     bwrapFound: host.bwrapFound ?? bwrapPath() !== undefined,

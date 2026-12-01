@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SandboxStatus } from '@shared/types'
 import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -217,9 +218,13 @@ describe('sandboxStatus', () => {
   registerIpc()
 
   it('reports the sandbox backend and whether it confines, as the badge shows it', () => {
-    const status = h.handlers.get(IPC.sandboxStatus)!({ sender: {} }) as { backend: string; enforced: boolean }
-    expect(status).toEqual({ backend: expect.any(String), enforced: expect.any(Boolean) })
+    const status = h.handlers.get(IPC.sandboxStatus)!({ sender: {} }) as SandboxStatus
+    // A host whose sandbox doesn't confine adds why (on Linux, where the cause is known).
+    const { reason, ...rest } = status
+    expect(rest).toEqual({ backend: expect.any(String), enforced: expect.any(Boolean) })
     expect(status.backend.length).toBeGreaterThan(0)
+    if (status.enforced) expect(reason).toBeUndefined()
+    if (reason) expect(reason).toEqual({ cause: expect.any(String), summary: expect.any(String), fix: expect.any(String) })
   })
 })
 

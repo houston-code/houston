@@ -436,17 +436,22 @@ describe.skipIf(process.platform === 'win32')('bwrapUnavailableReason', () => {
     if (dir) rmSync(dir, { recursive: true, force: true })
     dir = undefined
   })
-  const fakeBwrap = (): string => {
+  const fakeBwrap = (ok = false): string => {
     dir = mkdtempSync(join(tmpdir(), 'houston-fake-bwrap-'))
     const file = join(dir, 'bwrap')
-    writeFileSync(file, '#!/bin/sh\necho "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted" >&2\nexit 1\n')
+    writeFileSync(
+      file,
+      ok ? '#!/bin/sh\nexit 0\n' : '#!/bin/sh\necho "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted" >&2\nexit 1\n'
+    )
     chmodSync(file, 0o755)
     return file
   }
   const host = { bwrapFound: true, exists: () => false, env: {} }
 
-  it('is undefined before any probe ran', () => {
+  it('is undefined when the probe succeeded', () => {
     resetBwrapProbeCache()
+    const file = fakeBwrap(true)
+    expect(probeBwrapUsable({ bwrapPath: () => file, shell: '/bin/sh' })).toBe(true)
     expect(bwrapUnavailableReason(host)).toBeUndefined()
   })
 
