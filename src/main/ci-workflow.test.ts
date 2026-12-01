@@ -407,7 +407,9 @@ describe('CI alerts on a red main', () => {
     // `warm-caches` are named because nothing else reports them on a push.
     expect(alert).toContain('needs: [test, linux-sandbox, build, plan, warm-caches]')
     expect(alert).toContain("workflow: ${{ github.event_name == 'schedule' && 'CI nightly' || 'CI on main' }}")
-    expect(alert).toContain("failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'abandoned') }}")
+    // What `failed` reports for each way the needs can end (`abandoned` alerts for every job
+    // but warm-caches) is evaluated in alert-callers-workflow.test.ts.
+    expect(alert).toContain("${{ contains(needs.*.result, 'failure')")
   })
 
   it('grants the alert only issue access', () => {
