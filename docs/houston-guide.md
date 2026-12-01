@@ -2620,7 +2620,9 @@ The sandbox can read your whole filesystem, so a few controls hold even in full 
   job) or change Houston's own settings for the folder. A file edit or a shell command
   that writes one (`echo x > .envrc`, `cp t.json .vscode/tasks.json`) asks in every
   mode, and "Allow for this chat" doesn't cover it. Only an `allow` rule for that path skips
-  the prompt ("Always allow" on the prompt saves one for the exact file).
+  the prompt ("Always allow" on the prompt saves one for the exact file). A command
+  that writes one without naming it is checked after it runs; see "Control files a
+  command writes" below.
 - **Git hooks and settings that run programs.** See "Git hooks and settings" below.
 
 ### Git hooks and settings
@@ -2661,6 +2663,30 @@ The check runs after the command, so a program that a shell prompt ran in the mo
 between the command finishing and the question appearing has already run. A background
 command is checked when its output is read, when the agent waits for it, when it is
 stopped, and when you move a running command to the background.
+
+### Control files a command writes
+
+A command can also write a project control file without naming it: a dependency's
+install script that adds `.vscode/tasks.json` with a task that runs when you open the
+folder, say, or a generator that writes `.envrc`. Nothing asks before such a command,
+so Houston checks afterwards, the same way and at the same moments as for git:
+
+- **A new, changed, or removed control file pauses once** and lists it (with its first
+  lines): anything under `.vscode/`, `.idea/`, `.husky/`, `.devcontainer/`,
+  `.github/workflows/`, `.github/actions/`, or `.houston/`, and `.envrc` or `.mcp.json`,
+  at the top of the project. **Undo** removes what's new and puts back what changed or
+  was removed; **Keep** leaves it, and the reply says how to remove it by hand later.
+  A change to git settings from the same command is in the same question.
+- **Headless runs and runs nobody is watching** undo it and say so.
+- **Not asked about:** the shims husky generates in `.husky/_/` when you install
+  dependencies (noted in the reply instead), files a `git checkout`, `git switch`, or
+  `git reset` brings back from history that existed before the run, and a file an edit
+  or command you just approved wrote. JetBrains' own files that change while the IDE is
+  open (`.idea/workspace.xml` and similar) aren't watched.
+- **Only the top of the project.** A `.vscode/` folder or `.envrc` in a subfolder isn't
+  checked after commands (editing one still asks).
+- **Your own edits count too.** If you save `.vscode/settings.json` in your editor while
+  the agent works, Houston asks about it after the agent's next command; choose Keep.
 
 ### Network calls in full auto
 

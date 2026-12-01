@@ -2458,8 +2458,9 @@ export async function startRun(
         (cwdOutside || !shellAllowCoversTripwires(permissionRules, command, roots, pathExists))
       return { escapes, readsSecret, discards, ruleAction: uncovered ? null : matched }
     }
-    // Watches the roots' exec-capable git state across this run's shell commands,
-    // its writable subagents' included (see gitGuard.ts).
+    // Watches the roots' exec-capable git state and project control files across this
+    // run's shell commands, its writable subagents' included (see gitGuard.ts and
+    // controlFiles.ts).
     const gitGuard = new GitGuard(gitGuardRoots)
 
     // Egress allowlist: resolve the shared proxy's endpoints once per run.

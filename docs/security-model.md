@@ -33,7 +33,9 @@ Back to the [README](../README.md).
   project itself and can read your whole filesystem. So does changing a project
   control file that runs code outside the sandbox later (`.houston/`, `.vscode/`,
   `.idea/`, `.husky/`, `.devcontainer/`, CI workflows, `.envrc`, `.mcp.json`), which
-  *allow-for-the-run* doesn't cover; only an allow rule for the path does.
+  *allow-for-the-run* doesn't cover; only an allow rule for the path does. A command
+  that writes one without naming it (an install script) is reported right after it
+  runs, with Undo and Keep, and undone in headless runs.
   `view_localhost` is restricted to loopback addresses and loads untrusted page
   content in a sandboxed, isolated, no-Node window; its main frame can't be
   navigated or redirected off loopback, and its requests can't reach
