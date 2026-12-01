@@ -152,9 +152,12 @@ built without the desktop shell. (From a source checkout: `npm run build:cli` pr
 
 What varies by platform, since the CLI bundles no native binaries:
 
-- **Shell sandbox:** Seatbelt on macOS, and bubblewrap on Linux when `bwrap` is installed.
-  On Windows, or on Linux without `bwrap`, shell commands run unsandboxed, so each one asks
-  for your approval. The file tools stay confined to the workspace everywhere.
+- **Shell sandbox:** Seatbelt on macOS, and bubblewrap on Linux when `bwrap` is installed
+  and allowed to create user namespaces (on Ubuntu 24.04 and later it isn't by default:
+  see [Sandboxing: Linux](sandboxing.md#linux-bubblewrap-and-apparmors-user-namespace-restriction)).
+  On Windows, or on Linux where `bwrap` is missing or blocked, shell commands run
+  unsandboxed, so each one asks for your approval; `houston doctor` names the cause and
+  the fix. The file tools stay confined to the workspace everywhere.
 - **Search:** `search_files` uses `ripgrep` (`rg`) when it's on your PATH and a slower
   built-in search otherwise. Structural search (`ast_grep`) needs `ast-grep` installed.
 

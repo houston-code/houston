@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve as resolvePath } from 'node:path'
-import type { AppSettings, ApprovalPolicy } from '@shared/types'
+import type { AppSettings, ApprovalPolicy, SandboxStatus } from '@shared/types'
 import type {
   AgentEvent,
   AgentRunRequest,
@@ -22,6 +22,7 @@ import {
   parseHeadlessArgs,
   resolveHeadlessModel,
   runHeadless,
+  unconfinedShellWarning,
   type HeadlessDeps,
   type HeadlessOptions,
   type HeadlessResult,
@@ -2035,5 +2036,118 @@ describe('runHeadless termination signals', () => {
     })
     expect(await runHeadless(baseOpts, d)).toBe(0)
     expect(unsubscribed).toBe(true)
+  })
+})
+
+describe('unconfined shell in a headless run', () => {
+  const off: SandboxStatus = {
+    backend: 'unsandboxed',
+    enforced: false,
+    reason: {
+      cause: 'apparmor-userns',
+      summary: 'AppArmor blocks unprivileged user namespaces',
+      fix: 'add an AppArmor profile for bwrap'
+    }
+  }
+  const done: AgentEvent[] = [{ runId: 'run-1', type: 'done', stopReason: 'end_turn' }]
+  const fullAuto = { ...baseOpts, approvalPolicy: 'full-auto' as const, onApproval: 'allow' as const }
+  const optedIn = { ...fullAuto, allowUnconfinedShell: true }
+  const unconfinedShell: AgentEvent = {
+    runId: 'run-1',
+    type: 'tool_approval',
+    callId: 'c1',
+    name: 'run_shell',
+    summary: 'rm -rf build',
+    kind: 'shell',
+    sandboxed: false
+  }
+
+  it('parses --allow-unconfined-shell as a bare switch', () => {
+    expect(parseHeadlessArgs(['-p', 'x', '--full-auto', '--allow-unconfined-shell'], '/w')?.allowUnconfinedShell).toBe(true)
+    expect(parseHeadlessArgs(['-p', 'x', '--full-auto'], '/w')?.allowUnconfinedShell).toBeUndefined()
+    expect(parseHeadlessArgs(['-p', 'x', '--allow-unconfined-shell=true'], '/w')?.usageError).toMatch(/takes no value/)
+  })
+
+  it('refuses an unconfined shell command under full-auto unless opted in', async () => {
+    const { d, err, approvals } = deps([unconfinedShell, ...done])
+    expect(await runHeadless(fullAuto, d)).toBe(0)
+    expect(approvals).toEqual([['run-1', 'c1', 'deny']])
+    expect(err.join('')).toContain('refusing run_shell: no OS sandbox to confine it (pass --allow-unconfined-shell')
+  })
+
+  it('approves it with --allow-unconfined-shell, and still approves confined or other gated calls without it', async () => {
+    const opted = deps([unconfinedShell, ...done])
+    await runHeadless(optedIn, opted.d)
+    expect(opted.approvals).toEqual([['run-1', 'c1', 'allow']])
+    const confined = deps([{ ...unconfinedShell, sandboxed: undefined }, ...done])
+    await runHeadless(fullAuto, confined.d)
+    expect(confined.approvals).toEqual([['run-1', 'c1', 'allow']])
+  })
+
+  it('without the flag, warns on stderr (text and --json) that shell commands will be refused, with the cause and fix', async () => {
+    for (const json of [false, true]) {
+      const { d, err, out } = deps(done, { sandboxStatus: () => off })
+      await runHeadless({ ...fullAuto, json }, d)
+      const text = err.join('')
+      expect(text).toContain('shell commands will be refused')
+      expect(text).toContain('pass --allow-unconfined-shell')
+      expect(text).toContain('AppArmor blocks unprivileged user namespaces')
+      expect(text).toContain('add an AppArmor profile for bwrap')
+      expect(text).not.toContain('UNCONFINED')
+      expect(out.join('')).not.toContain('refused')
+    }
+  })
+
+  it('with the flag, warns loudly on stderr in every mode and says so in the init line', async () => {
+    const text = deps(done, { sandboxStatus: () => off })
+    await runHeadless(optedIn, text.d)
+    expect(text.err.join('')).toContain('SHELL COMMANDS WILL RUN UNCONFINED')
+    expect(text.err.join('')).toContain('add an AppArmor profile for bwrap')
+    const json = deps(done, { sandboxStatus: async () => off })
+    await runHeadless({ ...optedIn, json: true }, json.d)
+    expect(json.err.join('')).toContain('SHELL COMMANDS WILL RUN UNCONFINED')
+    expect(jsonLines(json.out)[0]).toMatchObject({
+      type: 'system',
+      subtype: 'init',
+      sandbox: off,
+      allowUnconfinedShell: true
+    })
+  })
+
+  it('says nothing when the sandbox confines, or the run is read-only', async () => {
+    const on = deps(done, { sandboxStatus: () => ({ backend: 'bubblewrap', enforced: true }) })
+    await runHeadless(optedIn, on.d)
+    expect(on.err.join('')).not.toMatch(/UNCONFINED|no OS sandbox/)
+    const plan = deps(done, { sandboxStatus: () => off })
+    await runHeadless(baseOpts, plan.d)
+    expect(plan.err.join('')).not.toMatch(/UNCONFINED|no OS sandbox/)
+  })
+
+  it('notes the refusal instead when gated calls are denied, and keeps --json quiet about it', async () => {
+    const opts = { ...baseOpts, approvalPolicy: 'auto-edit' as const, onApproval: 'deny' as const }
+    const text = deps(done, { sandboxStatus: () => off })
+    await runHeadless(opts, text.d)
+    expect(text.err.join('')).toContain('shell commands are refused (--on-approval deny)')
+    expect(text.err.join('')).not.toContain('UNCONFINED')
+    const json = deps(done, { sandboxStatus: () => off })
+    await runHeadless({ ...opts, json: true }, json.d)
+    expect(json.err.join('')).not.toMatch(/no OS sandbox/)
+  })
+
+  it('runs without the warning or the init field when the status read fails', async () => {
+    const { d, out } = deps(done, {
+      sandboxStatus: () => {
+        throw new Error('probe broke')
+      }
+    })
+    expect(await runHeadless({ ...fullAuto, json: true }, d)).toBe(0)
+    expect(jsonLines(out)[0]).not.toHaveProperty('sandbox')
+  })
+
+  it('words the warning without a cause when none is known', () => {
+    const w = unconfinedShellWarning({ backend: 'unsandboxed', enforced: false }, optedIn)
+    expect(w).toContain('No OS sandbox is available on this host (unsandboxed).')
+    expect(w).not.toContain('to fix it')
+    expect(unconfinedShellWarning({ backend: 'seatbelt', enforced: true }, optedIn)).toBeNull()
   })
 })

@@ -265,12 +265,29 @@ export const APPROVAL_POLICY_HINT: Record<ApprovalPolicy, string> = {
   'full-auto': 'Runs everything without asking, still confined to the workspace sandbox.'
 }
 
+/** Why the OS sandbox can't confine commands on this host, and what the user can do about it. */
+export interface SandboxUnavailableReason {
+  /**
+   * A stable code: `bwrap-missing` (bubblewrap not installed), `container` (running
+   * inside a container), `apparmor-userns` (AppArmor's unprivileged user namespace
+   * restriction, the default on Ubuntu 24.04 and later), `userns-disabled` (user
+   * namespaces switched off), or `unknown`.
+   */
+  cause: 'bwrap-missing' | 'container' | 'apparmor-userns' | 'userns-disabled' | 'unknown'
+  /** One sentence: what is wrong. */
+  summary: string
+  /** One sentence: what the user can do about it. */
+  fix: string
+}
+
 /** Whether this host has an OS sandbox that actually confines shell commands. */
 export interface SandboxStatus {
   /** The sandbox backend's id (for example `seatbelt` or `bubblewrap`). */
   backend: string
   /** True when commands really run confined; false when there is nothing to confine them. */
   enforced: boolean
+  /** When not enforced and the cause is known (Linux today): why, and the fix. */
+  reason?: SandboxUnavailableReason
 }
 
 /**

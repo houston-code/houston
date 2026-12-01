@@ -6,6 +6,8 @@
  * machine to probe and identical across clients.
  */
 
+import type { SandboxStatus } from './types'
+
 /** One checked thing. `warn` is "works, but you should know"; `fail` is broken. */
 export interface DoctorCheck {
   label: string
@@ -27,7 +29,7 @@ export interface DoctorFacts {
   cwd: string
   settingsPath: string
   /** OS sandbox backend id, and whether it actually confines. */
-  sandbox: { backend: string; enforced: boolean }
+  sandbox: SandboxStatus
   /** Configured providers: does each have a usable key, and is an env var overriding it? */
   providers: { id: string; requiresKey: boolean; hasKey: boolean; shadowedByEnv?: string }[]
   /** The provider/model this session is running. */
@@ -223,11 +225,16 @@ export function buildDoctorReport(f: DoctorFacts, client: DoctorClient = 'termin
         f.sandbox.enforced
           ? { label: 'shell sandbox', status: 'ok', detail: `enforced (${f.sandbox.backend})` }
           : {
-              // Honest, not reassuring: commands really do run unconfined here.
+              // Honest, not reassuring: commands really do run unconfined here. When
+              // the cause is known, say it and how to fix it rather than only that.
               label: 'shell sandbox',
               status: 'warn',
-              detail: `NOT enforced on this host (${f.sandbox.backend})`,
-              fix: 'shell commands run unconfined; approve them with that in mind'
+              detail: f.sandbox.reason
+                ? `NOT enforced on this host (${f.sandbox.backend}): ${f.sandbox.reason.summary}`
+                : `NOT enforced on this host (${f.sandbox.backend})`,
+              fix: f.sandbox.reason
+                ? `${f.sandbox.reason.fix}. Until then shell commands run unconfined`
+                : 'shell commands run unconfined; approve them with that in mind'
             }
       ]
     },

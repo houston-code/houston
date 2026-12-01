@@ -16,7 +16,7 @@ import type {
 } from '@shared/types'
 import { isApprovalPolicy } from '@shared/types'
 import { cleanupPermissionRules } from './agent/permissions'
-import { activeBackendId, isSandboxed } from './sandbox'
+import { sandboxStatus } from './sandbox'
 import { describePermissionPolicy, defaultPolicyDeps, testPermission } from './permissionPolicy'
 import { getRuleUsage } from './ruleUsage'
 import { allowRulesForDenial, forgetDenial, listRecentDenials } from './agent/recentDenials'
@@ -806,7 +806,7 @@ export function registerIpc(ready?: Promise<unknown>): void {
   // The composer's sandbox badge: a cheap read, unlike the full doctor probe.
   guardedHandle(
     IPC.sandboxStatus,
-    (): SandboxStatus => ({ backend: activeBackendId(), enforced: isSandboxed() })
+    (): SandboxStatus => sandboxStatus()
   )
   // `#`-capture: save a standing instruction to the workspace's AGENTS.md (project)
   // or ~/.houston/AGENTS.md (global), the files Houston already loads every run.
