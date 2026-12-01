@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.14.0 - 2026-12-01
+
+Fewer permission prompts in sandboxed full auto, and clearer warnings for MCP server URLs missing http:// or https://.
+
+### Breaking changes
+
+- None.
+
+### Fixed
+
+- Settings > MCP servers now warns under the URL field when a remote server's URL doesn't start with `http://` or `https://` or can't be parsed. Previously the form accepted such URLs silently and the server then failed on every run. Settings still save as you type, so this is a warning, not a save block. If you see it, add the missing `http://` or `https://`. (#1064)
+- A remote MCP server with a bad URL now fails right away with a plain reason: `isn't available (the URL must start with http:// or https://)`. This also applies to servers defined in `.houston/settings.json` or hand-edited settings. (#1064)
+
+### Changed
+
+- In full auto with the OS sandbox (macOS Seatbelt, Linux bubblewrap) and the network allowlist on, shell commands that touch paths outside the project no longer ask for permission just for that. The sandbox already blocks writes outside the project and network access off the allowlist. Commands such as sourcing `~/.nvm/nvm.sh`, reading a sibling checkout, or listing `/opt/homebrew` now run without a prompt. (#1065)
+- Sandboxed commands still ask when they may read secrets: credential files (`.env`, private keys, `~/.aws/credentials`), shell and REPL history, tool credential files in your home folder, credential, keychain and browser folders (`~/.ssh`, `~/.gnupg`, `~/.kube`, `~/.config/gh`, `~/Library/Keychains`, browser profiles), and folders that contain them, such as `~` or `~/.config`. Running `cat .env` inside the project now asks too, matching the file tools. Symlinks are judged by where they point. (#1065)
+- For these credential reads, only an allow rule that names the specific read skips the prompt. A broad rule like `cat *` does not cover `cat ~/.ssh/id_ed25519`, and "Allow for this chat" does not apply. The prompt shows the existing credential-read warning. (#1065)
+
 ## v0.13.0 - 2026-11-30
 
 Multiple chat windows, a much fuller terminal client, faster long chats, and a broad security and reliability pass.
