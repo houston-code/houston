@@ -268,9 +268,13 @@ for the *denied* path, not only the allowed one, and a security pass before the 
   lowercased, shell commands dequoted and `$'...'` decoded) so a re-spelling of a denied
   subject cannot slip past a rule. A matching deny wins wherever it sits in the list
   (only allow and ask are first-match), and a deny or ask on one file-editing tool
-  covers all five. An allow skips the workspace-escape and discard tripwires only when
-  it is exact or its own text trips them (`shellAllowCoversTripwires`), so a saved
-  prefix like `git push` never approves `git push --force`. An allow reads a shell
+  covers all five. An allow skips the secret-read, workspace-escape, and discard
+  tripwires only when it is exact or its own text trips them
+  (`shellAllowCoversTripwires`), so a saved prefix like `git push` never approves
+  `git push --force`. Under the OS sandbox with the egress allowlist, a shell command
+  asks only when it reads a credential store (`shellReadsSecretStore`, backed by
+  `isSecretStorePath` in `sensitive-paths.ts`); the workspace-escape tripwire applies
+  only without a sandbox or with egress set to all domains. An allow reads a shell
   command the other way: a
   quoted `*`, `~`, `$`, or space stays distinct from a bare one, and an empty `''` word
   from no word at all, so approving a literal never approves the expansion. Words split

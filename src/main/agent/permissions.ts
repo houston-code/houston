@@ -3,7 +3,13 @@ import { homedir, tmpdir } from 'node:os'
 import { resolve, relative, isAbsolute, posix, sep } from 'node:path'
 import type { AppSettings, PermissionRule } from '@shared/types'
 import { parsePatch } from './apply-patch'
-import { isProtectedControlPath, isSensitivePath, writesProtectedPath, writesSensitivePath } from './sensitive-paths'
+import {
+  isProtectedControlPath,
+  isSecretStorePath,
+  isSensitivePath,
+  writesProtectedPath,
+  writesSensitivePath
+} from './sensitive-paths'
 import type { ToolKind } from './tools'
 
 /**
@@ -656,23 +662,28 @@ function segmentEscapesWorkspace(seg: string, roots: string[]): boolean {
  * substitution expands (`cat $(echo L2V0Yw== | base64 -d)`) is not seen.
  */
 export function shellReferencesExternalPath(command: string, roots: string[]): boolean {
-  return commandReferencesExternalPath(command, roots, 0)
+  return commandNamesPath(command, (seg) => segmentEscapesWorkspace(seg, roots), true, 0)
 }
 
-/** {@link shellReferencesExternalPath} for a command string nested `depth` shells deep. */
-function commandReferencesExternalPath(command: string, roots: string[], depth: number): boolean {
-  // Substitutions or command strings nested too deep to read are flagged: over-flagging
-  // only asks.
+/** A test one path-like word of a shell command is put to (see {@link commandNamesPath}). */
+type SegmentTest = (seg: string) => boolean
+
+/**
+ * Whether any reading of `command` (nested `depth` shells deep) names a path `test`
+ * flags, or, with `unseenCd`, moves to a directory no check can see (a bare `cd`,
+ * `cd -`, `cd "$DIR"`). Substitutions or command strings nested too deep to read are
+ * flagged: over-flagging only asks.
+ */
+function commandNamesPath(command: string, test: SegmentTest, unseenCd: boolean, depth: number): boolean {
   const commands = depth <= MAX_NESTED_SHELL_DEPTH ? shellRunCommands(command) : null
   if (commands === null) return true
-  // Any reading naming an outside path flags the command.
   for (const token of [...tokenizeShellCommand(command), ...plainShellWords(command), ...commands.flat()]) {
-    if (tokenEscapesWorkspace(token, roots)) return true
+    if (tokenNamesPath(token, test)) return true
   }
   for (const words of commands) {
-    if (changesToUnnamedDirectory(words)) return true
+    if (unseenCd && changesToUnnamedDirectory(words)) return true
     const nested = nestedCommandString(words)
-    if (nested !== null && commandReferencesExternalPath(nested, roots, depth + 1)) return true
+    if (nested !== null && commandNamesPath(nested, test, unseenCd, depth + 1)) return true
   }
   return false
 }
@@ -691,6 +702,60 @@ function changesToUnnamedDirectory(words: string[]): boolean {
   while (i < words.length && (LEADING_KEYWORDS.has(words[i]!) || words[i] === 'builtin' || words[i] === 'command')) i++
   const prog = words[i]
   return prog !== undefined && CWD_BUILTINS.has(prog) && !namesItsDirectory(words.slice(i))
+}
+
+/**
+ * Whether a `run_shell` command may read a secret store (see isSecretStorePath): it
+ * names a credential file or key (`cat ~/.aws/credentials`, `cat .env`), a path inside
+ * a credential, keychain, or browser folder (`ls ~/.ssh`), or a folder that holds one
+ * (`grep -r AKIA ~`, `tar cz ~/.config`), or it runs from such a folder (`cwd`, which
+ * carries over between calls, so a `cd ~` is caught on the command after it).
+ * Relative paths are read against `cwd`. The same word readings as
+ * {@link shellReferencesExternalPath}, and the same limit: a path that only appears
+ * once a variable or substitution expands (`cd "$(git rev-parse --show-toplevel)"`,
+ * `cat $(echo ~/.aws/credentials)`) is not seen. That is why it is a prompt and not
+ * the boundary: the egress allowlist is what keeps a read from leaving the machine.
+ *
+ * On a host with an OS sandbox this replaces the "leaves the workspace" check: the
+ * sandbox already refuses writes outside the project and network off the allowlist,
+ * so the outside reads left to ask about are the ones that can expose a secret.
+ */
+export function shellReadsSecretStore(command: string, roots: string[], cwd: string): boolean {
+  const base = cwd || roots[0]
+  if (!base) return commandNamesPath(command, (seg) => segmentNamesSecretStore(seg, roots, null), false, 0)
+  if (isSecretStorePath(resolve(base), roots)) return true
+  return commandNamesPath(command, (seg) => segmentNamesSecretStore(seg, roots, resolve(base)), false, 0)
+}
+
+/**
+ * Whether one path-like word names a secret store (see isSecretStorePath), relative
+ * words read against `cwd` (none: only absolute and home paths are judged). The same
+ * tilde and `$PWD` forms as {@link segmentEscapesWorkspace}: another account's home or
+ * the previous directory, which this can't resolve, counts.
+ */
+function segmentNamesSecretStore(seg: string, roots: string[], cwd: string | null): boolean {
+  seg = stripSurroundingQuotes(seg)
+  if (!seg) return false
+  if (seg === '~-' || seg.startsWith('~-/') || /^~[A-Za-z_]/.test(seg)) return true
+  if (/^(?:\$OLDPWD|\$\{OLDPWD\})(?![A-Za-z0-9_])/.test(seg)) return true
+  if (seg === '~+' || seg.startsWith('~+/')) seg = `.${seg.slice(2)}`
+  const pwd = /^(?:\$PWD|\$\{PWD\})(?=\/|$)/.exec(seg)
+  if (pwd) seg = `.${seg.slice(pwd[0].length)}`
+  // Slashes alone are division, a comment marker, or a delimiter far more often than
+  // the filesystem root (`1 / 2` or `// note` in a here-document, `cut -d /`), so they
+  // don't count. A folder that holds the home folder by name (`/Users`, `/home`) does.
+  if (/^\/+$/.test(seg)) return false
+  const abs = absoluteTarget(seg)
+  if (abs !== null) {
+    // A Windows drive or UNC path names nothing on macOS or Linux; on Windows it is the
+    // native form (`~` expands to `C:\Users\x`), and a POSIX one resolves onto the drive.
+    if (process.platform !== 'win32' && !abs.startsWith('/')) return false
+    return isSecretStorePath(resolve(abs), roots)
+  }
+  if (cwd === null) return isSensitivePath(seg)
+  // A word with a variable left in it (`$OUT/x`) names nowhere this can resolve.
+  if (seg.includes('$')) return false
+  return isSecretStorePath(resolve(cwd, seg), roots)
 }
 
 /**
@@ -1269,38 +1334,38 @@ export function isProtectedWrite(
  * Whether one token of a command names a path outside the `roots`, read as written and
  * with each `${x:-word}`-style default in place (see {@link parameterDefaultWords}).
  */
-function tokenEscapesWorkspace(token: string, roots: string[]): boolean {
+function tokenNamesPath(token: string, test: SegmentTest): boolean {
   const defaults = parameterDefaultWords(token)
   if (defaults === null) return true // too many to read: over-flagging only asks
-  return wordEscapesWorkspace(token, roots) || defaults.some((word) => wordEscapesWorkspace(word, roots))
+  return wordNamesPath(token, test) || defaults.some((word) => wordNamesPath(word, test))
 }
 
 /** A word that bash reads as an assignment, so a `~` after a `:` in its value expands. */
 const ASSIGNMENT_RE = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/
 
 /**
- * Whether one word of a command names a path outside the `roots`: the word itself, a
+ * Whether one word of a command names a path `test` flags: the word itself, a
  * redirection target glued to it, the value after an `=`, or a value glued to an option.
  */
-function wordEscapesWorkspace(token: string, roots: string[]): boolean {
-  if (segmentEscapesWorkspace(token, roots)) return true
+function wordNamesPath(token: string, test: SegmentTest): boolean {
+  if (test(token)) return true
   // A redirection glued to its target (`>/etc/cron.d/evil`, `<~/.ssh/id_rsa`,
   // `2>/abs/log`) keeps the operator inside the token; peel it so the path is seen.
   const redir = stripRedirection(token)
-  if (redir !== null && segmentEscapesWorkspace(redir, roots)) return true
+  if (redir !== null && test(redir)) return true
   // `KEY=value` / `--flag=value`: the path may sit after the first `=`, and in an
   // assignment bash also expands a `~` after each `:` (`PATH=$PATH:~/.local/bin`).
   const eq = token.indexOf('=')
-  if (eq >= 0 && segmentEscapesWorkspace(token.slice(eq + 1), roots)) return true
+  if (eq >= 0 && test(token.slice(eq + 1))) return true
   if (eq >= 0 && ASSIGNMENT_RE.test(token)) {
     const parts = token.slice(eq + 1).split(':')
-    if (parts.some((part, k) => k > 0 && part.startsWith('~') && segmentEscapesWorkspace(part, roots))) return true
+    if (parts.some((part, k) => k > 0 && part.startsWith('~') && test(part))) return true
   }
   // A value glued to a one-letter option (`grep -f/etc/passwd`, `git -C/etc`, `gcc
   // -I../include`, `-f$HOME/x`); `-Isrc/include` is the relative `src/include`. A lone
   // `/` is a delimiter there (`cut -d/`, `awk -F/`), not the root, and a `~` is literal
   // (bash expands one only at the start of a word).
-  if (/^-[A-Za-z][/.$]/.test(token) && token.slice(2) !== '/' && segmentEscapesWorkspace(token.slice(2), roots)) {
+  if (/^-[A-Za-z][/.$]/.test(token) && token.slice(2) !== '/' && test(token.slice(2))) {
     return true
   }
   return false
@@ -2489,7 +2554,7 @@ function tripwireCoverage(
     if (isWorkspaceCwdChange(seg, roots)) continue
     gated.push(seg.text)
     const t = segmentTripwires(seg.text, roots, pathExists)
-    if (!t.escapes && !t.discards && !t.controlWrite && !t.secretWrite) continue
+    if (!t.escapes && !t.secretRead && !t.discards && !t.controlWrite && !t.secretWrite) continue
     tripped = true
     const named = rules.some((r) => {
       if (!shellAllow(r) || !shellAllowHits(r, seg.text)) return false
@@ -2497,6 +2562,7 @@ function tripwireCoverage(
       const own = segmentTripwires(patternWithoutStars(r.match ?? ''), roots, pathExists)
       return (
         (!t.escapes || own.escapes) &&
+        (!t.secretRead || own.secretRead) &&
         (!t.discards || own.discards) &&
         (!t.controlWrite || own.controlWrite) &&
         (!t.secretWrite || own.secretWrite)
@@ -2519,19 +2585,22 @@ function tripwireCoverage(
 
 /**
  * The tripwires one shell sub-command (or a rule pattern's own text) sets off by
- * itself: leaving the workspace, throwing away work, and writing an in-project control
- * file or a credential file (see {@link shellWritesProtectedPath} and
- * {@link shellWritesSensitivePath}). Each asks in every mode short of an allow rule that
- * names it, so a prefix saved from some other command (`npm run`, or `*`) is never
- * consent to `npm run x > .husky/pre-push` or `cp x .env`.
+ * itself: leaving the workspace, reading a secret store (see
+ * {@link shellReadsSecretStore}, read from the first root), throwing away work, and
+ * writing an in-project control file or a credential file (see
+ * {@link shellWritesProtectedPath} and {@link shellWritesSensitivePath}). Each asks in
+ * every mode short of an allow rule that names it, so a prefix saved from some other
+ * command (`npm run`, `cat`, or `*`) is never consent to `npm run x > .husky/pre-push`,
+ * `cat ~/.aws/credentials`, or `cp x .env`.
  */
 function segmentTripwires(
   text: string,
   roots: string[] | undefined,
   pathExists?: (p: string) => boolean
-): { escapes: boolean; discards: boolean; controlWrite: boolean; secretWrite: boolean } {
+): { escapes: boolean; secretRead: boolean; discards: boolean; controlWrite: boolean; secretWrite: boolean } {
   return {
     escapes: roots !== undefined && shellReferencesExternalPath(text, roots),
+    secretRead: roots !== undefined && roots.length > 0 && shellReadsSecretStore(text, roots, roots[0]!),
     discards: shellDiscardsWork(text, pathExists),
     // Control files are found under the roots; without them none is named.
     controlWrite: roots !== undefined && roots.length > 0 && shellWritesProtectedPath(text, roots),

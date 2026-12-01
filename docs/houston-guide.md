@@ -2589,15 +2589,21 @@ The sandbox can read your whole filesystem, so a few controls hold even in full 
   that's safe. Blanket outbound access is never automatic: with egress set to "All
   domains", shell commands start offline and Houston asks once, the first time one
   fails for lack of network (the **shell-network consent**).
-- **Paths outside the project.** A shell command that names one, quoted or not, asks
-  first. `/dev/null` and the temp directory the sandbox can already write to don't
-  count. A change of directory whose target the command doesn't spell out (a bare
-  `cd`, `cd -`, `popd`, `cd "$DIR"`) asks too, as does a path climbing out through
-  `$PWD` or a glob (`$PWD/..`, `.[.]/x`), and so does every command while the shell's
-  working directory, which carries over between commands, is outside the project. For
-  a command that names an outside path, an `allow` rule skips this only when it names
-  that path itself, or is exact for the command. While the working directory is
-  outside the project, no `allow` rule skips it.
+- **Shell reads of a credential store.** Under the OS sandbox (macOS, Linux) with the
+  egress allowlist on (the default), a shell command asks first when it names a
+  credential file (a `.env`, a private key, `~/.aws/credentials`), shell history, anything
+  inside a credential, keychain, or browser folder (`~/.ssh`, `~/.aws`, `~/.gnupg`,
+  `~/.config/gh`, `~/Library/Keychains`, a browser profile), or a folder that holds one (`~`, `~/.config`, `~/Library/Application
+  Support`), quoted or not, and every command asks while the shell's working
+  directory, which carries over between commands, is such a folder. A symlink counts
+  by where it leads. Other paths outside the project don't ask: the sandbox already
+  refuses writes outside the project and network off the allowlist, so sourcing
+  `~/.nvm/nvm.sh` or reading another checkout runs. An `allow` rule skips this only
+  when it names that path itself, or is exact for the command; "Allow for this chat"
+  doesn't. With egress set to all domains, where a read could leave for any host, any
+  path outside the project asks instead. Without an OS sandbox (Windows, or Linux
+  without bubblewrap) every shell command asks until you allow shell for the chat, and
+  the prompt says when a command names a path outside the project.
 - **Reading a credential file** (a `.env`, a private key, `.aws/credentials`, and the
   like) asks, even though reads otherwise never do. "Allow for this chat" on that prompt
   stops it asking about credential reads for the rest of the conversation, and an
@@ -2708,8 +2714,8 @@ permission rule skips the prompt only when it is exact for the command, or its p
 names the destructive part (`git push --force*`): a prefix like `git push` doesn't. The
 "Always allow" choice on the prompt saves an exact rule for that command.
 
-The prompt says when this is why it is asking, and likewise when a command reaches
-outside the project folder (which also asks in every mode), in the app, the terminal,
+The prompt says when this is why it is asking, and likewise when a command reads a
+credential file or folder (which also asks in every mode), in the app, the terminal,
 and an editor. An unattended `houston -p` run names the reason on the line where it
 denies the command.
 
@@ -2741,8 +2747,8 @@ On any single tool call you can:
   one server's tools, not every server's. The grant is kept in memory only: quitting
   Houston (the app, or that terminal session) ends it, and deleting the chat forgets
   it. On a shell command it never grants network: commands still run offline until
-  you answer the separate network question. A few prompts keep asking anyway: a command that reaches outside the
-  project or can throw away work, a memory save after the chat took in outside text,
+  you answer the separate network question. A few prompts keep asking anyway: a command that reads a credential
+  store or can throw away work, a memory save after the chat took in outside text,
   and anything a permission `ask` rule covers.
 - **always allow / always deny:** save a permission rule so the choice persists
   across chats and restarts
@@ -2928,8 +2934,8 @@ and a folder doesn't cover the files inside it.
 
 - A shell command it can't shorten to a prefix is saved whole, and exact when it holds
   `*`, so approving `rm *` never allows `rm -rf ~`.
-- A command that asks in every mode (it names a path outside the project, or throws
-  away work) is saved whole and exact, so approving `git push --force origin x` allows
+- A command that asks in every mode (it reads a credential store, or throws away work)
+  is saved whole and exact, so approving `git push --force origin x` allows
   that one push. A prefix rule such as `git push` or `git diff` never covers those:
   `git push --force` or `git diff --no-index /dev/null ~/.ssh/id_rsa` still asks.
 - A command that runs whatever follows it is saved whole and exact too: a shell
@@ -3114,7 +3120,8 @@ Inside either tier, your permission rules work exactly as for the main agent:
 - a `deny` rule (including a managed-policy or project guardrail one) refuses the
   subagent's call outright
 - an `ask` rule, a credential-file read (a `.env`, a private key), or a shell command
-  naming a path outside the project asks you first
+  that reads a credential store (`~/.aws`, `~/.ssh`, the home folder as a whole) asks
+  you first
 
 **Network.** Either tier can use `web_fetch` and `web_search`, and every network
 request asks you for approval per destination, like the main agent's own calls. A
@@ -3740,7 +3747,7 @@ project deny.
 from a project's `.houston/settings.json` hook is ignored, even in a trusted folder.
 And it skips only the ordinary prompt: the one your mode shows, or one from your own
 `ask` rule. The checks that ask in every mode still ask: a managed or project `ask`
-rule, a shell command that reaches outside the project or can throw away work, reading
+rule, a shell command that reads a credential store or can throw away work, reading
 or changing a credential file, a memory save or session launch after the chat has read
 outside text, and, on a host without a sandbox, running shell unconfined before you
 have chosen "Allow for this chat" on such a prompt.
