@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Clients (where Houston runs) | Houston docs</title>
   <meta name="description" content="Houston runs in six places. All of them share one agent core, so tools, permissions, and skills behave the same everywhere." />
-  <meta name="houston-docs-version" content="v0.13.0" />
+  <meta name="houston-docs-version" content="v0.14.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/clients" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Houston runs in six places. All of them share one agent core, so tools, permissions, and skills behave the same everywhere.",
   "url": "https://houstoncode.ai/docs/clients",
   "inLanguage": "en",
-  "version": "v0.13.0",
+  "version": "v0.14.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -223,6 +223,7 @@
 <li><strong>Questions.</strong> The agent isn't offered <code>ask_user</code>. It is told no user is available, makes the call itself, and states its assumptions in the final answer.</li>
 <li><strong>Early stops.</strong> A reply that ends on a step the agent announced but did not do (&quot;Next I'll add the tests&quot;), or on a question for the user, would end the run with the work undone, so the agent is sent back to keep working, at most twice per prompt.</li>
 <li><strong>Shell network.</strong> Under <code>--full-auto</code>, shell commands reach the network through the egress allowlist from the start. Under ask or auto-edit, approving a shell command with <code>--on-approval allow</code> is an &quot;Allow once&quot;, so the command runs without network. Pass <code>--allow-shell-network</code> to let shell commands reach the network for the run under any policy (see <a href="/docs/shell-sandbox-and-network">&quot;Shell sandbox and network&quot;</a>).</li>
+<li><strong>No sandbox.</strong> Where the OS sandbox can't confine shell commands (Windows, or Linux where bubblewrap is missing or blocked), a headless run refuses them, <code>--full-auto</code> included. <code>--allow-unconfined-shell</code> lets them run unconfined, after a warning (see <a href="/docs/shell-sandbox-and-network">&quot;Shell sandbox and network&quot;</a>).</li>
 </ul>
 <h3 id="prompt-from-stdin">Prompt from stdin</h3>
 <ul>
@@ -346,7 +347,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.13.0</p>
+        <p class="docs-version">For v0.14.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>

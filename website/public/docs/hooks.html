@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Hooks | Houston docs</title>
   <meta name="description" content="Hooks (Settings, Hooks) run your own shell commands at set points in the agent loop." />
-  <meta name="houston-docs-version" content="v0.13.0" />
+  <meta name="houston-docs-version" content="v0.14.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/hooks" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Hooks (Settings, Hooks) run your own shell commands at set points in the agent loop.",
   "url": "https://houstoncode.ai/docs/hooks",
   "inLanguage": "en",
-  "version": "v0.13.0",
+  "version": "v0.14.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -137,7 +137,7 @@
 </tbody>
 </table></div>
 <p><strong>Rewrites are re-checked.</strong> A rewrite that fails the tool's schema fails the call rather than falling back to the original arguments. Rewritten arguments are matched against your permission rules again, so the approval decision is made on what will actually run: a rewrite that lands on a deny rule is refused outright, even if the hook also approved. A hook can tighten policy, but it can never loosen a managed or project deny.</p>
-<p><strong>What an approve can skip.</strong> Only your own hooks (Settings) can approve; an <code>approve</code> from a project's <code>.houston/settings.json</code> hook is ignored, even in a trusted folder. And it skips only the ordinary prompt: the one your mode shows, or one from your own <code>ask</code> rule. The checks that ask in every mode still ask: a managed or project <code>ask</code> rule, a shell command that reaches outside the project or can throw away work, reading or changing a credential file, a memory save or session launch after the chat has read outside text, and, on a host without a sandbox, running shell unconfined before you have chosen &quot;Allow for this chat&quot; on such a prompt.</p>
+<p><strong>What an approve can skip.</strong> Only your own hooks (Settings) can approve; an <code>approve</code> from a project's <code>.houston/settings.json</code> hook is ignored, even in a trusted folder. And it skips only the ordinary prompt: the one your mode shows, or one from your own <code>ask</code> rule. The checks that ask in every mode still ask: a managed or project <code>ask</code> rule, a shell command that reads a credential store or can throw away work, reading or changing a credential file, a memory save or session launch after the chat has read outside text, and, on a host without a sandbox, running shell unconfined before you have chosen &quot;Allow for this chat&quot; on such a prompt.</p>
 <h2 id="how-hooks-run">How hooks run</h2>
 <ul>
 <li><strong>Several matches</strong> run in order. Any block wins, and the last rewrite wins.</li>
@@ -183,7 +183,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.13.0</p>
+        <p class="docs-version">For v0.14.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>

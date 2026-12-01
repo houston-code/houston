@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shell sandbox and network | Houston docs</title>
   <meta name="description" content="Shell commands run under the host OS sandbox where one exists, confined to the project folder: writes outside the project are blocked, and network access is..." />
-  <meta name="houston-docs-version" content="v0.13.0" />
+  <meta name="houston-docs-version" content="v0.14.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/shell-sandbox-and-network" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "Shell commands run under the host OS sandbox where one exists, confined to the project folder: writes outside the project are blocked, and network access is...",
   "url": "https://houstoncode.ai/docs/shell-sandbox-and-network",
   "inLanguage": "en",
-  "version": "v0.13.0",
+  "version": "v0.14.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -104,11 +104,18 @@
 <thead><tr><th>Platform</th><th>Sandbox</th></tr></thead>
 <tbody>
 <tr><td>macOS</td><td>Seatbelt (<code>sandbox-exec</code>)</td></tr>
-<tr><td>Linux</td><td>bubblewrap (an unprivileged user namespace), when available</td></tr>
-<tr><td>Windows</td><td>none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never silently auto-approves one.</td></tr>
+<tr><td>Linux</td><td>bubblewrap (an unprivileged user namespace), when it works on the host. Not on a stock Ubuntu 24.04 or later: see below.</td></tr>
+<tr><td>Windows</td><td>none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never auto-approves one: a headless run refuses them unless you pass <code>--allow-unconfined-shell</code>.</td></tr>
 </tbody>
 </table></div>
 <p>Where shell commands run unconfined, every approval for one says so, in the app, the terminal, and an editor, next to any other warning that applies (such as a command that changes a credential file).</p>
+<p><strong>Linux: when bubblewrap can't confine.</strong> bubblewrap needs the <code>bubblewrap</code> package and permission to create user namespaces. On <strong>Ubuntu 24.04 and later</strong>, AppArmor's default setting (<code>kernel.apparmor_restrict_unprivileged_userns=1</code>) blocks that, so out of the box shell commands there run <strong>unconfined</strong>. It also can't confine inside a Docker or Podman container. To see whether it confines on your machine, run <code>houston doctor</code> (or <code>/doctor</code>): when the shell sandbox says <code>NOT enforced</code>, it names the cause and the fix. The app's <strong>No sandbox</strong> badge shows the same on hover. The two fixes for Ubuntu:</p>
+<ul>
+<li><strong>An AppArmor profile that lets <code>/usr/bin/bwrap</code> create user namespaces</strong> (recommended; newer Ubuntu releases ship such profiles). The restriction stays on for every other program, but any local program can use <code>bwrap</code> to get a namespace.</li>
+<li><strong>Turn the restriction off:</strong> <code>sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0</code> (add it under <code>/etc/sysctl.d/</code> to keep it after a reboot). Simpler, but every program can create user namespaces again, which is the kernel attack surface Ubuntu restricted.</li>
+</ul>
+<p>Restart Houston after either. The full steps, including the profile to paste, are in <code>docs/sandboxing.md</code> in the Houston repository.</p>
+<p>A headless run (<code>houston -p</code>) on a host with no working sandbox <strong>refuses shell commands</strong>, even under <code>--full-auto</code>, and says so on stderr before the run starts, with the cause and fix. To run them anyway, unconfined and with your full user access, pass <code>--allow-unconfined-shell</code> together with <code>--full-auto</code> (or <code>--on-approval allow</code>); the run then prints a loud warning instead. Its <code>--json</code> init line carries <code>sandbox</code> (with <code>enforced: false</code>) and <code>allowUnconfinedShell</code>.</p>
 <p>The structured file tools stay confined to the project on every platform.</p>
 <p><strong>Working across repos.</strong> <strong>Additional folders</strong> (Settings) adds folders to the file tools' allowed roots and to the shell sandbox. In the terminal, <code>--add-dir &lt;dir&gt;</code> (repeatable, for both <code>houston</code> and <code>houston -p</code>) and <code>/add-dir &lt;dir&gt;</code> do the same for the current session only, without saving anything; <code>/add-dir</code> alone lists them. <code>/cd &lt;path&gt;</code> moves the terminal session itself to another folder (Tab completes the path; it must already exist): the folder's trust question is asked if it has one, its <code>AGENTS.md</code>, project settings and commands apply from the next message, the status line shows it, and the chat moves with it, so <code>/resume</code> and <code>--continue</code> find it there. Bare <code>/cd</code> says where the session is. In the desktop app, open the other folder with the project folder button; it starts a new chat there.</p>
 <p><strong>Environment.</strong> Shell commands and local MCP servers inherit your environment minus credential-shaped variables (names like <code>*_TOKEN</code>, <code>*_API_KEY</code>, <code>*_PASSWORD</code>, <code>*_PAT</code>, <code>*_DSN</code>, <code>AWS_*</code>). A <code>*_URL</code> or <code>*_URI</code> variable is kept without its <code>user:password@</code> part, so <code>DATABASE_URL=postgres://me:pw@db/app</code> arrives as <code>postgres://db/app</code>. A command that needs a credential has to get it another way, such as a config file it reads; an MCP server gets it from the server's own environment settings.</p>
@@ -216,7 +223,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.13.0</p>
+        <p class="docs-version">For v0.14.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>

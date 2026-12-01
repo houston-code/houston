@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.14.0 - 2026-12-01
+
+Fewer sandbox prompts, safer headless runs, and clear warnings for MCP server URLs missing http:// or https://.
+
+### Breaking changes
+
+- Headless runs now refuse to run shell commands unconfined (outside the sandbox) unless you pass `--allow-unconfined-shell`. (#1074)
+- Headless runs now automatically undo changes a sandboxed command makes to project control files (such as `.vscode/`, `.husky/`, CI workflows, `.envrc` and `.mcp.json`). (#1074)
+
+### Required steps
+
+- If your headless or scripted runs depend on unconfined shell commands, add `--allow-unconfined-shell` to the command line. (#1074)
+
+### Added
+
+- After a sandboxed command changes a project control file (such as `.vscode/`, `.husky/`, CI workflows, `.envrc` or `.mcp.json`), Houston now flags it and offers Undo or Keep. (#1074)
+- On Linux, Houston now explains why the sandbox is off when it isn't active. (#1074)
+- Settings > MCP servers now shows a warning under the URL field when a remote server URL doesn't start with `http://` or `https://` or can't be parsed. Blank URLs on new rows aren't flagged. (#1064)
+
+### Fixed
+
+- A remote MCP server with a URL missing `http://` or `https://` now fails right away with a plain reason ("the URL must start with http:// or https://") instead of a confusing parse error on every run. This also covers servers defined in `.houston/settings.json` and hand-edited settings. (#1064)
+
+### Changed
+
+- With the OS sandbox and network allowlist on, shell commands that touch paths outside the project no longer ask for approval in every mode, including full auto. They now ask only when they may read secrets: credential files like `.env`, private keys and `~/.aws/credentials`; shell and REPL history; credential, keychain and browser folders like `~/.ssh`, `~/.gnupg` and `~/Library/Keychains`; or folders that contain them, like `~` and `~/.config`. (#1065)
+- Reading a credential file from the shell (for example `cat .env`) now asks for approval even inside the project, matching the file tools. Symlinks are judged by where they lead. Only an allow rule that names the specific read clears the prompt. Broad rules like `cat *` and "Allow for this chat" don't. (#1065)
+
 ## v0.13.0 - 2026-11-30
 
 Multiple chat windows, a much fuller terminal client, faster long chats, and a broad security and reliability pass.

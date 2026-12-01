@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Custom subagents | Houston docs</title>
   <meta name="description" content="A subagent works on a task in its own fresh context and reports back, keeping the main conversation clean." />
-  <meta name="houston-docs-version" content="v0.13.0" />
+  <meta name="houston-docs-version" content="v0.14.0" />
   <link rel="canonical" href="https://houstoncode.ai/docs/custom-subagents" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
@@ -36,7 +36,7 @@
   "description": "A subagent works on a task in its own fresh context and reports back, keeping the main conversation clean.",
   "url": "https://houstoncode.ai/docs/custom-subagents",
   "inLanguage": "en",
-  "version": "v0.13.0",
+  "version": "v0.14.0",
   "isPartOf": {
     "@type": "WebSite",
     "name": "Houston",
@@ -124,7 +124,7 @@
 <p>Inside either tier, your permission rules work exactly as for the main agent:</p>
 <ul>
 <li>a <code>deny</code> rule (including a managed-policy or project guardrail one) refuses the subagent's call outright</li>
-<li>an <code>ask</code> rule, a credential-file read (a <code>.env</code>, a private key), or a shell command naming a path outside the project asks you first</li>
+<li>an <code>ask</code> rule, a credential-file read (a <code>.env</code>, a private key), or a shell command that reads a credential store (<code>~/.aws</code>, <code>~/.ssh</code>, the home folder as a whole) asks you first</li>
 </ul>
 <p><strong>Network.</strong> Either tier can use <code>web_fetch</code> and <code>web_search</code>, and every network request asks you for approval per destination, like the main agent's own calls. A denial comes back to the subagent as its tool result. A subagent's shell commands never get network access.</p>
 <p><strong>Unsandboxed hosts.</strong> On a host without an OS-enforced sandbox (such as Windows), each shell command a writable subagent runs would run unconfined, so each asks for its own approval too.</p>
@@ -171,7 +171,7 @@
       </main>
       <nav class="docs-nav" aria-labelledby="docs-nav-title">
         <h2 id="docs-nav-title"><a href="/docs/">Houston docs</a></h2>
-        <p class="docs-version">For v0.13.0</p>
+        <p class="docs-version">For v0.14.0</p>
         <h3 id="nav-getting-started">Getting started</h3>
         <ul aria-labelledby="nav-getting-started">
             <li><a href="/docs/getting-started-in-the-desktop-app">Getting started in the desktop app</a></li>
