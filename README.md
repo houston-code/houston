@@ -123,7 +123,10 @@ the project itself, and Windows has no sandbox. For a project you don't trust, u
 - **Shell sandbox (macOS, Linux).** Writes are limited to the project and temp folders,
   and network reaches only package registries, code hosts, and domains you add (full
   auto has it from the start; ask and auto-edit start offline). Reads are not
-  confined: a sandboxed command can read most of the filesystem.
+  confined: a sandboxed command can read most of the filesystem. On Linux, bubblewrap
+  needs user namespaces, which stock Ubuntu 24.04 and later block until you allow them;
+  `houston doctor` says whether the sandbox works and how to fix it
+  ([docs/sandboxing.md](docs/sandboxing.md#linux-bubblewrap-and-apparmors-user-namespace-restriction)).
 - **No sandbox on Windows.** Shell commands run unconfined, so each one asks, even in
   full auto, until you allow them for that chat.
 - **What asks in every mode.** Commands that can throw away work or wipe data,

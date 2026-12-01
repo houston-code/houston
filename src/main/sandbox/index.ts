@@ -2,6 +2,8 @@ import type { ChildProcess } from 'node:child_process'
 import { selectBackend, selectBackendAsync } from './select'
 import { log } from '../logger'
 import { runWithBackend, spawnWithBackend } from './shared'
+import { bwrapUnavailableReason } from './linux'
+import type { SandboxStatus } from '@shared/types'
 import type {
   SandboxBackend,
   SandboxRunOptions,
@@ -59,7 +61,7 @@ export {
 } from './shared'
 export { buildSeatbeltProfile, SeatbeltBackend } from './darwin'
 export { UnsandboxedBackend, unsandboxedLaunch } from './unsandboxed'
-export { BubblewrapBackend } from './linux'
+export { BubblewrapBackend, bwrapUnavailableReason, diagnoseBwrapFailure } from './linux'
 export { WindowsBackend, makeWindowsBackend, resolveWindowsBash, windowsLaunch } from './windows'
 export { selectBackend, selectBackendAsync, sandboxAvailable } from './select'
 
@@ -127,6 +129,17 @@ export function spawnSandboxedEx(opts: SandboxSpawnOptions): {
 /** Whether the active backend enforces an OS sandbox on this host. */
 export function isSandboxed(): boolean {
   return activeBackend().sandboxed
+}
+
+/**
+ * The sandbox as the user should see it: the backend, whether it confines, and, when
+ * it doesn't and the cause is known (bubblewrap on Linux), why and how to fix it.
+ * What `houston doctor`, `/status`, the app's sandbox badge and the headless warning show.
+ */
+export function sandboxStatus(): SandboxStatus {
+  const b = activeBackend()
+  const reason = !b.sandboxed && process.platform === 'linux' ? bwrapUnavailableReason() : undefined
+  return { backend: b.id, enforced: b.sandboxed, ...(reason ? { reason } : {}) }
 }
 
 /** Whether the active backend's shell supports the bash session prelude (cmd.exe → false). */

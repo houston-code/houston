@@ -202,6 +202,49 @@
         "outputSchema": {
           "type": "boolean"
         },
+        "sandbox": {
+          "description": "The host's shell sandbox. enforced false with onApproval allow means approved shell commands run with the user's full access; reason, when present, says why and how to fix it.",
+          "type": "object",
+          "required": [
+            "backend",
+            "enforced"
+          ],
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "enforced": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "object",
+              "required": [
+                "cause",
+                "summary",
+                "fix"
+              ],
+              "properties": {
+                "cause": {
+                  "enum": [
+                    "bwrap-missing",
+                    "container",
+                    "apparmor-userns",
+                    "userns-disabled",
+                    "unknown"
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "worktree": {
           "description": "The git worktree -w created for this run; it is kept, and cwd is its path.",
           "type": "object",

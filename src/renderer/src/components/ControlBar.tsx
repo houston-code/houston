@@ -62,6 +62,16 @@ const POLICY_CHOICES: Choice<ApprovalPolicy>[] = APPROVAL_POLICIES.map((p) => ({
  * The model / project / mode controls, plus token usage. Lives in a compact bar
  * directly above the composer (moved out of the old top header).
  */
+/**
+ * The "No sandbox" badge's hover text: that commands run unconfined, and, when the
+ * host knows why (bubblewrap on Linux), the cause and the fix in the user's hands.
+ */
+export function sandboxOffTitle(sandbox: SandboxStatus): string {
+  const base = 'This computer has no sandbox Houston can use, so shell commands are not confined. Houston asks before running them.'
+  if (!sandbox.reason) return base
+  return `Shell commands are not confined: ${sandbox.reason.summary}. To fix it, ${sandbox.reason.fix}. Until then Houston asks before running them.`
+}
+
 export function ControlBar({
   settings,
   selected,
@@ -312,7 +322,7 @@ export function ControlBar({
             title={
               sandbox.enforced
                 ? `Shell commands run inside the operating system sandbox (${sandbox.backend}): they can write only to this project and reach only allowed sites.`
-                : 'This computer has no sandbox Houston can use, so shell commands are not confined. Houston asks before running them.'
+                : sandboxOffTitle(sandbox)
             }
           >
             <Icon name={sandbox.enforced ? 'shield' : 'warning'} size={13} className="control__icon" />

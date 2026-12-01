@@ -2721,9 +2721,10 @@ denies the command.
 
 ### Which mode a new install starts in
 
-- **Full auto** where the sandbox confines shell commands: macOS, and Linux with
-  bubblewrap.
-- **Ask every time** where it can't (Windows, or Linux without bubblewrap), since
+- **Full auto** where the sandbox confines shell commands: macOS, and Linux where
+  bubblewrap works.
+- **Ask every time** where it can't (Windows, or Linux where bubblewrap is missing or
+  blocked, such as a stock Ubuntu 24.04), since
   every command would run unconfined.
 
 An existing install keeps the mode it last used. The desktop app and the terminal
@@ -4053,12 +4054,37 @@ default.
 | Platform | Sandbox |
 | --- | --- |
 | macOS | Seatbelt (`sandbox-exec`) |
-| Linux | bubblewrap (an unprivileged user namespace), when available |
-| Windows | none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never silently auto-approves one. |
+| Linux | bubblewrap (an unprivileged user namespace), when it works on the host. Not on a stock Ubuntu 24.04 or later: see below. |
+| Windows | none broadly available, so shell commands run unconfined. Houston reports them as not sandboxed and never silently auto-approves one (a headless `--full-auto` run approves them with a warning). |
 
 Where shell commands run unconfined, every approval for one says so, in the app, the
 terminal, and an editor, next to any other warning that applies (such as a command that
 changes a credential file).
+
+**Linux: when bubblewrap can't confine.** bubblewrap needs the `bubblewrap` package and
+permission to create user namespaces. On **Ubuntu 24.04 and later**, AppArmor's default
+setting (`kernel.apparmor_restrict_unprivileged_userns=1`) blocks that, so out of the
+box shell commands there run **unconfined**. It also can't confine inside a Docker or
+Podman container. To see whether it confines on your machine, run `houston doctor` (or
+`/doctor`): when the shell sandbox says `NOT enforced`, it names the cause and the fix.
+The app's **No sandbox** badge shows the same on hover. The two fixes for Ubuntu:
+
+- **An AppArmor profile that lets `/usr/bin/bwrap` create user namespaces**
+  (recommended; newer Ubuntu releases ship such profiles). The restriction stays on for
+  every other program, but any local program can use `bwrap` to get a namespace.
+- **Turn the restriction off:** `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`
+  (add it under `/etc/sysctl.d/` to keep it after a reboot). Simpler, but every program
+  can create user namespaces again, which is the kernel attack surface Ubuntu restricted.
+
+Restart Houston after either. The full steps, including the profile to paste, are in
+`docs/sandboxing.md` in the Houston repository.
+
+A headless run that auto-approves gated calls (`houston -p --full-auto`, or
+`--on-approval allow`) on a host with no working sandbox runs each shell command
+unconfined: it prints a warning saying so on stderr before the run starts, with the
+cause and fix, and its `--json` init line carries `sandbox` with `enforced: false`.
+With `--on-approval deny` (the default outside full auto) or `fail`, those commands
+are refused instead.
 
 The structured file tools stay confined to the project on every platform.
 

@@ -117,6 +117,19 @@ describe('renderStatus', () => {
     )
     expect(text).toContain('not confining')
     expect(text).toContain('changed since you trusted it')
+    const why = renderStatus(
+      view({
+        host: host({
+          sandbox: {
+            backend: 'unsandboxed',
+            enforced: false,
+            reason: { cause: 'apparmor-userns', summary: 'AppArmor blocks user namespaces', fix: 'add a profile for bwrap' }
+          }
+        })
+      }),
+      plain
+    )
+    expect(why).toContain('not confining (commands run unconfined): AppArmor blocks user namespaces. Fix: add a profile for bwrap')
     expect(renderStatus(view({ project: { exists: true, elevates: false, trust: 'undecided' } }), plain)).toContain(
       'guardrails only'
     )

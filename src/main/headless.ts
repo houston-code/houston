@@ -7,7 +7,8 @@ import {
   isApprovalPolicy,
   type AppSettings,
   type ApprovalPolicy,
-  type ProviderConfig
+  type ProviderConfig,
+  type SandboxStatus
 } from '@shared/types'
 import { loadProjectConfig } from './agent/projectConfig'
 import {
@@ -151,6 +152,12 @@ export interface HeadlessInit {
   outputSchema: boolean
   /** The worktree `-w` created for this run (it is kept: `cwd` is its path). */
   worktree?: { path: string; branch: string }
+  /**
+   * The host's shell sandbox: whether commands run confined, and, when they can't be
+   * and the cause is known, why and the fix. `enforced: false` with `onApproval: allow`
+   * means approved shell commands run with the user's full access.
+   */
+  sandbox?: SandboxStatus
 }
 
 /**
@@ -660,6 +667,11 @@ export interface HeadlessDeps {
   readFile?: (path: string) => Promise<string>
   /** The running Houston version, for the `--json` init line. */
   version?: string
+  /**
+   * The host's shell sandbox, for the unconfined-shell warning and the `--json` init
+   * line. Absent (tests, embedders): neither is shown.
+   */
+  sandboxStatus?: () => SandboxStatus | Promise<SandboxStatus>
   /** Milliseconds clock for the result's `durationMs`; injected so tests are exact. */
   now?: () => number
   /** Stop a live run (abort it, kill its commands); it then ends on `done: aborted`. */
@@ -800,6 +812,29 @@ function schemaCorrectionNote(errors: string[]): ChatMessage {
   return systemNoteMessage(
     `Your final answer does not match the required output schema:\n${errors.map((e) => `- ${e}`).join('\n')}\n` +
       'Reply now with only the corrected JSON value that matches the schema: no prose, no code fence, and no tool calls.'
+  )
+}
+
+/**
+ * The stderr warning for a headless run whose shell commands would run unconfined (no
+ * OS sandbox on this host), or null when there is nothing to warn about: a read-only
+ * (plan) run runs no shell, and with `--on-approval deny`/`fail` every unconfined
+ * command is refused rather than run (that gets a one-line note instead). Exported for tests.
+ */
+export function unconfinedShellWarning(
+  sandbox: SandboxStatus,
+  opts: Pick<HeadlessOptions, 'approvalPolicy' | 'onApproval'>
+): string | null {
+  if (sandbox.enforced || opts.approvalPolicy === 'plan') return null
+  const why = sandbox.reason ? `${sandbox.reason.summary}.` : `No OS sandbox is available on this host (${sandbox.backend}).`
+  const fix = sandbox.reason ? `\nwarning: to fix it, ${sandbox.reason.fix}.` : ''
+  if (opts.onApproval !== 'allow') {
+    return `· no OS sandbox on this host, so shell commands are refused (--on-approval ${opts.onApproval}). ${why}\n`
+  }
+  return (
+    'warning: SHELL COMMANDS WILL RUN UNCONFINED, with your full user access (no sandbox).\n' +
+    `warning: ${why}${fix}\n` +
+    'warning: every command the model writes is auto-approved; stop now (Ctrl-C) if that is not what you want.\n'
   )
 }
 
@@ -944,6 +979,13 @@ async function runHeadlessSession(inputOpts: HeadlessOptions, deps: HeadlessDeps
 
   const now = deps.now ?? Date.now
   const settings = deps.getSettings()
+  // Best-effort: a status read that fails leaves the warning and the init field off.
+  let sandbox: SandboxStatus | undefined
+  try {
+    sandbox = deps.sandboxStatus ? await deps.sandboxStatus() : undefined
+  } catch {
+    sandbox = undefined
+  }
 
   // --json: the init line goes first, once. It waits for the run's `run_info` (the
   // tools the loop actually assembled) or, failing that, for the first other line,
@@ -971,7 +1013,8 @@ async function runHeadlessSession(inputOpts: HeadlessOptions, deps: HeadlessDeps
       ...(opts.disallowedTools ? { disallowedTools: opts.disallowedTools.map(scopeEntryText) } : {}),
       ...(inputs.mcpServers ? { mcpServers: inputs.mcpServers.map((s) => `run-${s.id}`) } : {}),
       outputSchema: inputs.outputSchema !== undefined,
-      ...(opts.createdWorktree ? { worktree: opts.createdWorktree } : {})
+      ...(opts.createdWorktree ? { worktree: opts.createdWorktree } : {}),
+      ...(sandbox ? { sandbox } : {})
     }
     deps.out(`${JSON.stringify(init)}\n`)
     // Surface the conversation id so a script can capture it and later `--resume`
@@ -1116,6 +1159,15 @@ async function runHeadlessSession(inputOpts: HeadlessOptions, deps: HeadlessDeps
     }
   } catch {
     // Advisory only — never block a headless run on the trust note.
+  }
+
+  // No OS sandbox and gated calls auto-approved: every shell command the model writes
+  // runs with the user's full access. Said on stderr in every output mode (stdout
+  // stays the answer or the JSON stream), and in the `--json` init line.
+  if (sandbox && !sandbox.enforced) {
+    const warning = unconfinedShellWarning(sandbox, opts)
+    // The refusal note is a progress line like the others, so --json keeps it off.
+    if (warning && (opts.onApproval === 'allow' || !opts.json)) deps.err(warning)
   }
 
   const overrides = headlessOverrides(opts)

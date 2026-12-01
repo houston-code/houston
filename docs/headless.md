@@ -195,6 +195,18 @@ a script can tell the run needed more than it was granted. The default is
 `deny`, except under `full-auto` (which already opts into everything) where it
 is `allow`; an unrecognized value is treated as `deny`.
 
+**No sandbox on this host.** Where the OS sandbox can't confine shell commands
+(Windows; Linux without a working bubblewrap, which includes a stock Ubuntu 24.04
+or later and Docker containers, see
+[Sandboxing: Linux](sandboxing.md#linux-bubblewrap-and-apparmors-user-namespace-restriction)),
+every shell command is a gated call. With `--on-approval allow` (the `full-auto`
+default) each one then runs **unconfined, with your full user access**, so the run
+prints a warning saying so on stderr before it starts, in text and `--json` mode
+alike, with the cause and fix when Houston knows them. The `--json` init line
+carries the same as `"sandbox":{"backend":"unsandboxed","enforced":false,"reason":{…}}`,
+so a harness can refuse to continue. With `deny` or `fail` those commands are
+refused instead. Run `houston doctor` to check a machine before scheduling runs on it.
+
 **Shell network.** Shell commands run in a sandbox that can read your whole
 filesystem, so their network is bounded. Under `full-auto` they reach the network from
 the start, but only through the per-domain egress allowlist. Under `ask` and

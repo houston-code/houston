@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve as resolvePath } from 'node:path'
-import type { AppSettings, ApprovalPolicy } from '@shared/types'
+import type { AppSettings, ApprovalPolicy, SandboxStatus } from '@shared/types'
 import type {
   AgentEvent,
   AgentRunRequest,
@@ -22,6 +22,7 @@ import {
   parseHeadlessArgs,
   resolveHeadlessModel,
   runHeadless,
+  unconfinedShellWarning,
   type HeadlessDeps,
   type HeadlessOptions,
   type HeadlessResult,
@@ -2035,5 +2036,73 @@ describe('runHeadless termination signals', () => {
     })
     expect(await runHeadless(baseOpts, d)).toBe(0)
     expect(unsubscribed).toBe(true)
+  })
+})
+
+describe('unconfined shell in a headless run', () => {
+  const off: SandboxStatus = {
+    backend: 'unsandboxed',
+    enforced: false,
+    reason: {
+      cause: 'apparmor-userns',
+      summary: 'AppArmor blocks unprivileged user namespaces',
+      fix: 'add an AppArmor profile for bwrap'
+    }
+  }
+  const done: AgentEvent[] = [{ runId: 'run-1', type: 'done', stopReason: 'end_turn' }]
+  const fullAuto = { ...baseOpts, approvalPolicy: 'full-auto' as const, onApproval: 'allow' as const }
+
+  it('warns loudly on stderr, with the cause and the fix, when commands would be auto-approved unconfined', async () => {
+    const { d, err, out } = deps(done, { sandboxStatus: () => off })
+    await runHeadless(fullAuto, d)
+    const text = err.join('')
+    expect(text).toContain('SHELL COMMANDS WILL RUN UNCONFINED')
+    expect(text).toContain('AppArmor blocks unprivileged user namespaces')
+    expect(text).toContain('add an AppArmor profile for bwrap')
+    expect(out.join('')).not.toContain('UNCONFINED')
+  })
+
+  it('still warns on stderr in --json mode, and puts the status in the init line', async () => {
+    const { d, err, out } = deps(done, { sandboxStatus: async () => off })
+    await runHeadless({ ...fullAuto, json: true }, d)
+    expect(err.join('')).toContain('SHELL COMMANDS WILL RUN UNCONFINED')
+    expect(jsonLines(out)[0]).toMatchObject({ type: 'system', subtype: 'init', sandbox: off })
+  })
+
+  it('says nothing when the sandbox confines, or the run is read-only', async () => {
+    const on = deps(done, { sandboxStatus: () => ({ backend: 'bubblewrap', enforced: true }) })
+    await runHeadless(fullAuto, on.d)
+    expect(on.err.join('')).not.toMatch(/UNCONFINED|no OS sandbox/)
+    const plan = deps(done, { sandboxStatus: () => off })
+    await runHeadless(baseOpts, plan.d)
+    expect(plan.err.join('')).not.toMatch(/UNCONFINED|no OS sandbox/)
+  })
+
+  it('notes the refusal instead when gated calls are denied, and keeps --json quiet about it', async () => {
+    const opts = { ...baseOpts, approvalPolicy: 'auto-edit' as const, onApproval: 'deny' as const }
+    const text = deps(done, { sandboxStatus: () => off })
+    await runHeadless(opts, text.d)
+    expect(text.err.join('')).toContain('shell commands are refused (--on-approval deny)')
+    expect(text.err.join('')).not.toContain('UNCONFINED')
+    const json = deps(done, { sandboxStatus: () => off })
+    await runHeadless({ ...opts, json: true }, json.d)
+    expect(json.err.join('')).not.toMatch(/no OS sandbox/)
+  })
+
+  it('runs without the warning or the init field when the status read fails', async () => {
+    const { d, out } = deps(done, {
+      sandboxStatus: () => {
+        throw new Error('probe broke')
+      }
+    })
+    expect(await runHeadless({ ...fullAuto, json: true }, d)).toBe(0)
+    expect(jsonLines(out)[0]).not.toHaveProperty('sandbox')
+  })
+
+  it('words the warning without a cause when none is known', () => {
+    const w = unconfinedShellWarning({ backend: 'unsandboxed', enforced: false }, fullAuto)
+    expect(w).toContain('No OS sandbox is available on this host (unsandboxed).')
+    expect(w).not.toContain('to fix it')
+    expect(unconfinedShellWarning({ backend: 'seatbelt', enforced: true }, fullAuto)).toBeNull()
   })
 })

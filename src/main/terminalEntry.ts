@@ -41,7 +41,7 @@ import { installSignalCleanup, type CleanupSignal, type SignalCleanup, type Sign
 import { connectedMcpResources, disconnectAllMcp, getMcpStatuses, reconnectMcpServers } from './mcp/manager'
 import { openWithSystemHandler, runMcpOAuthFlow } from './mcp/oauth'
 import { canStoreMcpOAuth, collectSecrets, setMcpOAuth } from './agentHost'
-import { activeBackendId, isSandboxed } from './sandbox'
+import { sandboxStatus } from './sandbox'
 import { resolveEgressMode } from '@shared/egress'
 import { ISSUES_URL, issueReportBody, issueReportUrl } from '@shared/issueReport'
 import { overrideForConversation } from './agent/overrides'
@@ -1311,7 +1311,7 @@ export async function runTuiEntry(tui: TuiOptions, host: TerminalHost = {}): Pro
         const o = conversationId ? overrideForConversation(conversationId) : null
         return {
           installMethod: currentInstallMethod(),
-          sandbox: { backend: activeBackendId(), enforced: isSandboxed() },
+          sandbox: sandboxStatus(),
           egressMode: resolveEgressMode(getSettings().sandboxEgress),
           network: o
             ? {
@@ -1750,6 +1750,11 @@ export async function runHeadlessEntry(headless: HeadlessOptions, opts: Terminal
       err: (s) => process.stderr.write(process.stderr.isTTY ? filterTerminalOutput(s) : s),
       readStdin: readAllStdin,
       readStdinLines,
+      // Awaits the launch-time probe, so the answer is the one the run's commands get.
+      sandboxStatus: async () => {
+        await prepareSandbox()
+        return sandboxStatus()
+      },
       ...(opts.version ? { version: opts.version } : {}),
       // Persist headless runs as conversations (shared with the TUI/GUI) so
       // --continue / --resume and an interactive `-i` handoff can pick them up.

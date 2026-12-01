@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  APPARMOR_USERNS_SYSCTL,
   buildBwrapArgs,
+  bwrapUnavailableReason,
+  diagnoseBwrapFailure,
+  type BwrapDiagnosisInput,
   bwrapShell,
   BubblewrapBackend,
   dedupeExisting,
@@ -329,6 +334,137 @@ describe('runProbeCommand', () => {
   it('gives up on a command that ignores the kill, as unusable', { timeout: 10_000 }, async () => {
     const stubborn = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"
     expect(await runProbeCommand(process.execPath, ['-e', stubborn], 800, 1600)).toBe(false)
+  })
+
+  it('hands what the command wrote to stderr to onStderr', async () => {
+    let seen = ''
+    const ok = await runProbeCommand(
+      process.execPath,
+      ['-e', "process.stderr.write('bwrap: loopback: Failed RTM_NEWADDR'); process.exit(1)"],
+      3000,
+      4000,
+      (t) => (seen += t)
+    )
+    expect(ok).toBe(false)
+    expect(seen).toBe('bwrap: loopback: Failed RTM_NEWADDR')
+  })
+})
+
+describe('diagnoseBwrapFailure', () => {
+  const LOOPBACK = 'bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted\n'
+  const input = (over: Partial<BwrapDiagnosisInput> = {}): BwrapDiagnosisInput => ({
+    bwrapFound: true,
+    stderr: LOOPBACK,
+    read: () => undefined,
+    exists: () => false,
+    env: {},
+    ...over
+  })
+  const sysctls =
+    (values: Record<string, string>) =>
+    (p: string): string | undefined =>
+      values[p]
+
+  it('names a missing bwrap first, with the install command', () => {
+    const r = diagnoseBwrapFailure(input({ bwrapFound: false, read: sysctls({ [APPARMOR_USERNS_SYSCTL]: '1' }) }))
+    expect(r.cause).toBe('bwrap-missing')
+    expect(r.fix).toContain('apt install bubblewrap')
+  })
+
+  it("blames AppArmor's userns restriction (stock Ubuntu 24.04) and gives both fixes", () => {
+    const r = diagnoseBwrapFailure(input({ read: sysctls({ [APPARMOR_USERNS_SYSCTL]: '1' }) }))
+    expect(r.cause).toBe('apparmor-userns')
+    expect(r.summary).toContain('kernel.apparmor_restrict_unprivileged_userns=1')
+    expect(r.fix).toContain('AppArmor profile')
+    expect(r.fix).toContain('sysctl -w kernel.apparmor_restrict_unprivileged_userns=0')
+  })
+
+  it('blames AppArmor for a uid-map refusal or a silent failure too', () => {
+    const read = sysctls({ [APPARMOR_USERNS_SYSCTL]: '1' })
+    expect(diagnoseBwrapFailure(input({ read, stderr: 'bwrap: setting up uid map: Permission denied' })).cause).toBe(
+      'apparmor-userns'
+    )
+    expect(diagnoseBwrapFailure(input({ read, stderr: '' })).cause).toBe('apparmor-userns')
+  })
+
+  it('does not blame AppArmor for a failure that got past namespace setup', () => {
+    const r = diagnoseBwrapFailure(
+      input({ read: sysctls({ [APPARMOR_USERNS_SYSCTL]: '1' }), stderr: 'bwrap: execvp /bin/bash: No such file or directory' })
+    )
+    expect(r.cause).toBe('unknown')
+    expect(r.summary).toContain('execvp /bin/bash')
+  })
+
+  it('does not blame AppArmor when the restriction is off', () => {
+    expect(diagnoseBwrapFailure(input({ read: sysctls({ [APPARMOR_USERNS_SYSCTL]: '0' }) })).cause).toBe('unknown')
+  })
+
+  it('names a container before AppArmor, since fixing the host would not help', () => {
+    const read = sysctls({ [APPARMOR_USERNS_SYSCTL]: '1' })
+    expect(diagnoseBwrapFailure(input({ read, exists: (p) => p === '/.dockerenv' })).cause).toBe('container')
+    expect(diagnoseBwrapFailure(input({ read, exists: (p) => p === '/run/.containerenv' })).cause).toBe('container')
+    expect(diagnoseBwrapFailure(input({ read, env: { container: 'podman' } })).cause).toBe('container')
+  })
+
+  it('names user namespaces switched off outright', () => {
+    const clone = diagnoseBwrapFailure(input({ read: sysctls({ '/proc/sys/kernel/unprivileged_userns_clone': '0' }) }))
+    expect(clone).toMatchObject({ cause: 'userns-disabled' })
+    expect(clone.fix).toContain('unprivileged_userns_clone=1')
+    const max = diagnoseBwrapFailure(input({ read: sysctls({ '/proc/sys/user/max_user_namespaces': '0' }) }))
+    expect(max).toMatchObject({ cause: 'userns-disabled' })
+    expect(max.fix).toContain('max_user_namespaces')
+  })
+
+  it("quotes bubblewrap's first line, capped, when the cause is unknown", () => {
+    const r = diagnoseBwrapFailure(input({ stderr: `\n  bwrap: ${'x'.repeat(500)}\nsecond line` }))
+    expect(r.cause).toBe('unknown')
+    expect(r.summary).not.toContain('second line')
+    expect(r.summary.length).toBeLessThan(300)
+    expect(diagnoseBwrapFailure(input({ stderr: '' })).summary).toBe('bubblewrap could not set up its sandbox')
+    expect(diagnoseBwrapFailure(input({ stderr: 'bwrap: \u001b]0;pwned\u0007odd' })).summary).toBe(
+      'bubblewrap could not set up its sandbox (bwrap: ]0;pwnedodd)'
+    )
+  })
+})
+
+// A stand-in bwrap that fails the way AppArmor makes the real one fail. POSIX only:
+// the probe execs it directly.
+describe.skipIf(process.platform === 'win32')('bwrapUnavailableReason', () => {
+  let dir: string | undefined
+  afterEach(() => {
+    resetBwrapProbeCache()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+    dir = undefined
+  })
+  const fakeBwrap = (): string => {
+    dir = mkdtempSync(join(tmpdir(), 'houston-fake-bwrap-'))
+    const file = join(dir, 'bwrap')
+    writeFileSync(file, '#!/bin/sh\necho "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted" >&2\nexit 1\n')
+    chmodSync(file, 0o755)
+    return file
+  }
+  const host = { bwrapFound: true, exists: () => false, env: {} }
+
+  it('is undefined before any probe ran', () => {
+    resetBwrapProbeCache()
+    expect(bwrapUnavailableReason(host)).toBeUndefined()
+  })
+
+  it("explains the synchronous probe's failure from what bwrap printed", () => {
+    resetBwrapProbeCache()
+    const file = fakeBwrap()
+    expect(probeBwrapUsable({ bwrapPath: () => file, shell: '/bin/sh' })).toBe(false)
+    expect(bwrapUnavailableReason({ ...host, read: (p) => (p === APPARMOR_USERNS_SYSCTL ? '1' : undefined) })?.cause).toBe(
+      'apparmor-userns'
+    )
+    expect(bwrapUnavailableReason({ ...host, read: () => undefined })?.summary).toContain('RTM_NEWADDR')
+  })
+
+  it("explains the asynchronous probe's failure the same way", async () => {
+    resetBwrapProbeCache()
+    const file = fakeBwrap()
+    expect(await probeBwrapUsableAsync({ bwrapPath: () => file, shell: '/bin/sh' })).toBe(false)
+    expect(bwrapUnavailableReason({ ...host, read: () => undefined })?.summary).toContain('RTM_NEWADDR')
   })
 })
 

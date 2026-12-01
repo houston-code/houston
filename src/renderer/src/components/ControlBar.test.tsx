@@ -473,6 +473,20 @@ describe('ControlBar mode and effort pickers', () => {
     rerender(<ControlBar {...baseProps()} sandbox={{ backend: 'none', enforced: false }} />)
     expect(screen.getByRole('status')).toHaveTextContent('No sandbox')
     expect(screen.getByRole('status').getAttribute('title')).toMatch(/asks before running/)
+    rerender(
+      <ControlBar
+        {...baseProps()}
+        sandbox={{
+          backend: 'unsandboxed',
+          enforced: false,
+          reason: { cause: 'apparmor-userns', summary: 'AppArmor blocks user namespaces', fix: 'add a profile for bwrap' }
+        }}
+      />
+    )
+    const title = screen.getByRole('status').getAttribute('title')
+    expect(title).toContain('AppArmor blocks user namespaces')
+    expect(title).toContain('To fix it, add a profile for bwrap.')
+    expect(title).toMatch(/asks before running/)
   })
 })
 

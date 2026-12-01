@@ -1,4 +1,10 @@
-import { APPROVAL_POLICY_LABEL, type ApprovalPolicy, type FolderTrustState, type McpServerStatus } from '@shared/types'
+import {
+  APPROVAL_POLICY_LABEL,
+  type ApprovalPolicy,
+  type FolderTrustState,
+  type McpServerStatus,
+  type SandboxStatus
+} from '@shared/types'
 import type { Painter } from './tui'
 import { stripControlChars } from './tui-wrap'
 
@@ -12,7 +18,7 @@ import { stripControlChars } from './tui-wrap'
 /** What only the host knows, gathered when /status runs. */
 export interface HostStatusFacts {
   installMethod: string
-  sandbox: { backend: string; enforced: boolean }
+  sandbox: SandboxStatus
   /** `allowlist` (granted network goes through the egress allowlist) or `all`. */
   egressMode: 'allowlist' | 'all'
   /** This chat's network grants, or null before the chat has run (nothing granted yet). */
@@ -100,7 +106,11 @@ export function renderStatus(v: StatusView, paint: Painter): string {
     row('approval', `${v.policy} (${APPROVAL_POLICY_LABEL[v.policy]})`),
     row(
       'sandbox',
-      h ? (h.sandbox.enforced ? `${h.sandbox.backend}, enforced` : `${h.sandbox.backend}, not confining (commands run unconfined)`) : 'unknown'
+      h
+        ? h.sandbox.enforced
+          ? `${h.sandbox.backend}, enforced`
+          : `${h.sandbox.backend}, not confining (commands run unconfined)${h.sandbox.reason ? `: ${h.sandbox.reason.summary}. Fix: ${h.sandbox.reason.fix}` : ''}`
+        : 'unknown'
     ),
     row('shell network', h ? describeShellNetwork(h.network, v.policy, h.egressMode) : 'unknown'),
     ...(h?.network && (h.network.hosts || h.network.shellHosts)
