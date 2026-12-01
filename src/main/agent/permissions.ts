@@ -747,8 +747,9 @@ function segmentNamesSecretStore(seg: string, roots: string[], cwd: string | nul
   if (/^\/+$/.test(seg)) return false
   const abs = absoluteTarget(seg)
   if (abs !== null) {
-    // A Windows drive or UNC path isn't a location on this host.
-    if (!abs.startsWith('/')) return false
+    // A Windows drive or UNC path names nothing on macOS or Linux; on Windows it is the
+    // native form (`~` expands to `C:\Users\x`), and a POSIX one resolves onto the drive.
+    if (process.platform !== 'win32' && !abs.startsWith('/')) return false
     return isSecretStorePath(resolve(abs), roots)
   }
   if (cwd === null) return isSensitivePath(seg)
