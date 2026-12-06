@@ -22268,7 +22268,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### ws: 8.21.0
+### ws: 8.23.1
 
 - License: MIT
 - Homepage: https://github.com/websockets/ws
