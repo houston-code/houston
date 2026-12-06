@@ -18440,7 +18440,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### dompurify: 3.4.17
+### dompurify: 3.5.1
 
 - License: (MPL-2.0 OR Apache-2.0)
 - Homepage: https://github.com/cure53/DOMPurify
