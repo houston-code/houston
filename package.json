@@ -63,11 +63,11 @@
     "dist:unpacked": "npm run build && npm run verify:resources && electron-builder --mac --arm64 --dir"
   },
   "dependencies": {
-    "@anthropic-ai/bedrock-sdk": "^1.1.3",
+    "@anthropic-ai/bedrock-sdk": "^1.1.4",
     "@anthropic-ai/foundry-sdk": "^1.1.1",
-    "@anthropic-ai/sdk": "^1.13.0",
-    "@anthropic-ai/vertex-sdk": "^1.1.3",
-    "@aws-sdk/credential-providers": "^3.1176.0",
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@anthropic-ai/vertex-sdk": "^1.1.4",
+    "@aws-sdk/credential-providers": "^3.1182.0",
     "@google/genai": "^3.6.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-web-links": "^0.12.0",
@@ -76,7 +76,7 @@
     "highlight.js": "^11.12.0",
     "minimatch": "^11.0.10",
     "node-pty": "^1.1.0",
-    "openai": "^7.63.0",
+    "openai": "^7.66.0",
     "parse5": "^8.1.1",
     "undici": "^7.30.2"
   },

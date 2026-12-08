@@ -64,7 +64,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @anthropic-ai/bedrock-sdk: 1.1.3
+### @anthropic-ai/bedrock-sdk: 1.1.4
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -482,7 +482,7 @@ Apache License
    limitations under the License.
 ```
 
-### @anthropic-ai/sdk: 1.13.0
+### @anthropic-ai/sdk: 1.15.0
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -691,7 +691,7 @@ Apache License
    limitations under the License.
 ```
 
-### @anthropic-ai/vertex-sdk: 1.1.3
+### @anthropic-ai/vertex-sdk: 1.1.4
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -3627,7 +3627,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-providers: 3.1176.0
+### @aws-sdk/credential-providers: 3.1182.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages/credential-providers
@@ -21169,7 +21169,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### openai: 7.63.0
+### openai: 7.66.0
 
 - License: Apache-2.0
 - Homepage: github:openai/openai-node
