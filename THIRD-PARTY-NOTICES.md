@@ -16571,7 +16571,7 @@ MIT License
     SOFTWARE
 ```
 
-### @types/node: 26.6.6
+### @types/node: 26.6.11
 
 - License: MIT
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
