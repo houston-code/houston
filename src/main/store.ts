@@ -332,8 +332,11 @@ function migrate(raw: Partial<AppSettings>): AppSettings {
   // v16: Claude Fable 5.2. Scoped; Fable 5.1, which it replaces in the seed, still serves.
   if (fromVersion < 16) providers = backfillDefaultModels(providers, ['claude-fable-5-2'])
   // v17: GPT-6.2 Astra and Sol. Scoped; gpt-6-astra and gpt-6.1-sol, which they replace in
-  // the seed, still serve.
+  // the seed, still serve. (The gpt-6.2-astra add is a no-op since v18 replaced it in the
+  // seed with gpt-6.3-astra.)
   if (fromVersion < 17) providers = backfillDefaultModels(providers, ['gpt-6.2-astra', 'gpt-6.2-sol'])
+  // v18: GPT-6.3 Astra. Scoped; gpt-6.2-astra, which it replaces in the seed, still serves.
+  if (fromVersion < 18) providers = backfillDefaultModels(providers, ['gpt-6.3-astra'])
   const merged: AppSettings = {
     ...base,
     ...upgraded,

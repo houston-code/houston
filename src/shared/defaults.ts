@@ -3,7 +3,7 @@ import type { AppSettings, ApprovalPolicy, ProviderConfig, SelectedModel } from 
 import { DEFAULT_SEARCH_PROVIDER_ID } from './search'
 import { pickDefaultModel } from './models'
 
-export const SETTINGS_SCHEMA_VERSION = 17
+export const SETTINGS_SCHEMA_VERSION = 18
 
 /**
  * The reasoning effort a fresh install starts at. Coding and long agentic turns are the
@@ -107,7 +107,7 @@ export function defaultProviders(): ProviderConfig[] {
       label: 'OpenAI (GPT)',
       // One model per tier: astra (flagship), sol (the default, for cost), terra (fast),
       // luna (efficient).
-      models: [{ id: 'gpt-6.2-astra' }, { id: 'gpt-6.2-sol' }, { id: 'gpt-6.1-terra' }, { id: 'gpt-6-luna' }],
+      models: [{ id: 'gpt-6.3-astra' }, { id: 'gpt-6.2-sol' }, { id: 'gpt-6.1-terra' }, { id: 'gpt-6-luna' }],
       defaultModel: 'gpt-6.2-sol',
       requiresKey: true,
       hasKey: false,

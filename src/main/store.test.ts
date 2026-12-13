@@ -139,29 +139,40 @@ describe('settings migration — model backfill', () => {
       // longer brings them in.
       'gpt-6-luna',
       'gpt-6.1-terra', // the v15 add, appended after the v8 ones
-      'gpt-6.2-astra', // the v17 adds
-      'gpt-6.2-sol'
+      // gpt-6.2-astra likewise left the seed when 6.3 replaced it, so v17 adds only sol.
+      'gpt-6.2-sol',
+      'gpt-6.3-astra' // the v18 add
     ])
   })
 
   it('adds gpt-6.1-terra on the v15 bump without re-adding defaults the user deleted', async () => {
     writeSettings({ schemaVersion: 14, providers: [openaiProvider(['gpt-6.1-sol'])] })
-    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6.2-sol'])
+    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra'])
   })
 
   it('leaves gpt-6.1-terra deleted once the v15 bump has run', async () => {
     writeSettings({ schemaVersion: 15, providers: [openaiProvider(['gpt-6.1-sol'])] })
-    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol'])
+    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.3-astra'])
   })
 
-  it('adds GPT-6.2 Astra and Sol on the v17 bump and keeps the releases they replace', async () => {
+  it('adds GPT-6.2 Sol on the v17 bump and keeps the releases the new ones replace', async () => {
     writeSettings({ schemaVersion: 16, providers: [openaiProvider(['gpt-6-astra', 'gpt-6.1-sol'])] })
-    expect(await loadOpenAIModelIds()).toEqual(['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol'])
+    expect(await loadOpenAIModelIds()).toEqual(['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.3-astra'])
   })
 
   it('leaves GPT-6.2 deleted once the v17 bump has run', async () => {
     writeSettings({ schemaVersion: 17, providers: [openaiProvider(['gpt-6.1-sol'])] })
-    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.1-sol'])
+    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.1-sol', 'gpt-6.3-astra'])
+  })
+
+  it('adds GPT-6.3 Astra on the v18 bump and keeps the release it replaces', async () => {
+    writeSettings({ schemaVersion: 17, providers: [openaiProvider(['gpt-6.2-astra', 'gpt-6.2-sol'])] })
+    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.3-astra'])
+  })
+
+  it('leaves GPT-6.3 Astra deleted once the v18 bump has run', async () => {
+    writeSettings({ schemaVersion: 18, providers: [openaiProvider(['gpt-6.2-sol'])] })
+    expect(await loadOpenAIModelIds()).toEqual(['gpt-6.2-sol'])
   })
 
   it('seeds the Claude 5.x lineup into a v8 Anthropic provider on the v9 bump', async () => {
