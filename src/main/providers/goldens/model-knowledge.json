@@ -999,6 +999,39 @@
         "geminiSignedCalls": false
       }
     },
+    "gpt-6.3-astra": {
+      "window": 1050000,
+      "maxOutput": null,
+      "pricing": {
+        "input": 8,
+        "output": 40,
+        "cacheRead": 0.4,
+        "cacheWrite": 10,
+        "longContext": {
+          "above": 272000,
+          "input": 16,
+          "output": 60,
+          "cacheRead": 0.8,
+          "cacheWrite": 20
+        }
+      },
+      "caps": {
+        "vision": true,
+        "reasoning": true
+      },
+      "tools": true,
+      "gates": {
+        "anthropicThinking": false,
+        "anthropicLegacy": false,
+        "anthropicInterleaved": false,
+        "anthropicXhigh": false,
+        "anthropicPreserved": false,
+        "anthropicThinksByDefault": false,
+        "openaiReasoning": true,
+        "geminiThinking": false,
+        "geminiSignedCalls": false
+      }
+    },
     "gpt-6.2-astra": {
       "window": 1050000,
       "maxOutput": null,
@@ -2912,6 +2945,7 @@
       "gpt-4.1-mini",
       "gpt-4-turbo",
       "gpt-3.5-turbo",
+      "gpt-6.3-astra",
       "gpt-6.2-astra",
       "gpt-6-astra",
       "gpt-6-luna",
@@ -2940,6 +2974,7 @@
       "qwen2.5-coder"
     ],
     "openai": [
+      "gpt-6.3-astra",
       "gpt-6.2-astra",
       "gpt-6.2-sol",
       "gpt-6.1-sol",
@@ -3126,6 +3161,7 @@
       "gpt-4.1-mini",
       "gpt-4-turbo",
       "gpt-3.5-turbo",
+      "gpt-6.3-astra",
       "gpt-6.2-astra",
       "gpt-6-astra",
       "gpt-6-luna",
@@ -3152,6 +3188,7 @@
       "qwen2.5-coder"
     ],
     "openai-compatible": [
+      "gpt-6.3-astra",
       "gpt-6.2-astra",
       "gpt-6.2-sol",
       "gpt-6.1-sol",
@@ -3336,6 +3373,7 @@
       "gpt-4.1-mini",
       "gpt-4-turbo",
       "gpt-3.5-turbo",
+      "gpt-6.3-astra",
       "gpt-6.2-astra",
       "gpt-6-astra",
       "gpt-6-luna",
