@@ -350,16 +350,36 @@ describe('block nesting is capped (no stack overflow, linear work)', () => {
     expect(cur).toEqual({ type: 'paragraph', children: [{ type: 'text', value: '>>> deep' }] })
   })
 
+  /**
+   * Parse time of `nested` over that of `flat`, an input of the same size and line
+   * lengths with no markers, as the median of five runs each. A ratio, not a
+   * wall-clock bound, so a slow or busy CI runner slows both sides alike and cannot
+   * fail it; only work that nesting itself adds moves it.
+   */
+  const costOverFlat = (nested: string, flat: string): number => {
+    expect(flat.length).toBe(nested.length)
+    const median = (src: string): number => {
+      const runs = Array.from({ length: 5 }, () => time(src).ms).sort((a, b) => a - b)
+      return runs[2]
+    }
+    median(flat) // warm the JIT before timing either side
+    return median(nested) / Math.max(median(flat), 1)
+  }
+
   it('stays linear on thousands of increasingly nested quote lines (2 MB)', () => {
-    const src = Array.from({ length: 2000 }, (_, i) => '>'.repeat(i + 1) + ' x').join('\n')
-    const { ms } = time(src)
-    // ~150ms here; the uncapped parser took several seconds.
-    expect(ms).toBeLessThan(2000)
+    const lines = (marker: string): string =>
+      Array.from({ length: 2000 }, (_, i) => marker.repeat(i + 1) + ' x').join('\n')
+    // About 1.3x the flat text; without the nesting cap it was about 4x.
+    const ratio = costOverFlat(lines('>'), lines('a'))
+    expect(ratio, `nested quotes took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(2.5)
   })
 
   it('stays linear on deeply indented list lines', () => {
-    const src = Array.from({ length: 1000 }, (_, i) => ' '.repeat(i * 2) + '- x').join('\n')
-    expect(time(src).ms).toBeLessThan(2000)
+    const lines = (indent: string): string =>
+      Array.from({ length: 1000 }, (_, i) => indent.repeat(i * 2) + '- x').join('\n')
+    // About 1.8x the flat text; without the nesting cap it was about 9x.
+    const ratio = costOverFlat(lines(' '), lines('a'))
+    expect(ratio, `nested lists took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(4)
   })
 
   it('still nests to the cap normally', () => {
