@@ -64,7 +64,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @anthropic-ai/bedrock-sdk: 1.2.1
+### @anthropic-ai/bedrock-sdk: 1.3.1
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -273,7 +273,7 @@ Apache License
    limitations under the License.
 ```
 
-### @anthropic-ai/foundry-sdk: 1.1.1
+### @anthropic-ai/foundry-sdk: 1.2.1
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -482,7 +482,7 @@ Apache License
    limitations under the License.
 ```
 
-### @anthropic-ai/sdk: 1.18.0
+### @anthropic-ai/sdk: 1.21.0
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -691,7 +691,7 @@ Apache License
    limitations under the License.
 ```
 
-### @anthropic-ai/vertex-sdk: 1.1.5
+### @anthropic-ai/vertex-sdk: 1.2.1
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -1945,7 +1945,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/core: 3.981.3
+### @aws-sdk/core: 3.982.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/core
@@ -2154,7 +2154,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-cognito-identity: 3.972.86
+### @aws-sdk/credential-provider-cognito-identity: 3.973.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-cognito-identity
@@ -2363,7 +2363,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-env: 3.972.87
+### @aws-sdk/credential-provider-env: 3.972.89
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-env
@@ -2572,12 +2572,12 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-http: 3.972.90
+### @aws-sdk/credential-provider-http: 3.973.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-http
 
-### @aws-sdk/credential-provider-ini: 3.973.34
+### @aws-sdk/credential-provider-ini: 3.974.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-ini
@@ -2786,12 +2786,12 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-login: 3.972.95
+### @aws-sdk/credential-provider-login: 3.973.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-login
 
-### @aws-sdk/credential-provider-node: 3.972.101
+### @aws-sdk/credential-provider-node: 3.973.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-node
@@ -3000,7 +3000,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-process: 3.972.87
+### @aws-sdk/credential-provider-process: 3.972.89
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-process
@@ -3209,7 +3209,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-sso: 3.973.31
+### @aws-sdk/credential-provider-sso: 3.974.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-sso
@@ -3418,7 +3418,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-provider-web-identity: 3.972.93
+### @aws-sdk/credential-provider-web-identity: 3.973.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-web-identity
@@ -3627,7 +3627,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-providers: 3.1186.0
+### @aws-sdk/credential-providers: 3.1190.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages/credential-providers
@@ -4463,7 +4463,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/nested-clients: 3.998.6
+### @aws-sdk/nested-clients: 3.998.8
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages/nested-clients
@@ -4886,7 +4886,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/token-providers: 3.1185.0
+### @aws-sdk/token-providers: 3.1190.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages/token-providers
@@ -5513,7 +5513,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/xml-builder: 3.972.44
+### @aws-sdk/xml-builder: 3.972.45
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/xml-builder
@@ -6172,7 +6172,7 @@ Apache License
    limitations under the License.
 ```
 
-### @google/genai: 3.8.0
+### @google/genai: 3.9.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/googleapis/js-genai#readme
@@ -20180,7 +20180,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### highlight.js: 11.12.0
+### highlight.js: 11.13.0
 
 - License: BSD-3-Clause
 - Homepage: https://highlightjs.org/
@@ -21134,7 +21134,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### minimatch: 11.0.11
+### minimatch: 11.0.13
 
 - License: BlueOak-1.0.0
 - Homepage: ssh://git@github.com/isaacs/minimatch
@@ -21378,7 +21378,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### openai: 7.71.0
+### openai: 7.74.1
 
 - License: Apache-2.0
 - Homepage: github:openai/openai-node
