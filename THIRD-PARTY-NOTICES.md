@@ -19115,7 +19115,7 @@ THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRE
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### es-toolkit: 1.52.0
+### es-toolkit: 1.54.0
 
 - License: MIT
 - Homepage: https://es-toolkit.dev
