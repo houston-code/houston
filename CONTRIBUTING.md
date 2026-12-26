@@ -697,7 +697,9 @@ fork cannot steer Dependabot into running it. `src/main/dependabot-notices-workf
 pins those properties.
 
 **One-time setup.** The workflow needs a fine-grained PAT with `Contents: read and write`
-on this repository, stored as a **Dependabot** secret named `NOTICES_PAT`:
+on this repository, stored as a **Dependabot** secret named `NOTICES_PAT`. Give it
+`Pull requests: read and write` too: `dependabot-auto-queue.yml` uses the same secret to
+turn on auto-merge:
 
 ```bash
 gh secret set NOTICES_PAT --app dependabot
