@@ -351,35 +351,46 @@ describe('block nesting is capped (no stack overflow, linear work)', () => {
   })
 
   /**
-   * Parse time of `nested` over that of `flat`, an input of the same size and line
-   * lengths with no markers, as the median of five runs each. A ratio, not a
-   * wall-clock bound, so a slow or busy CI runner slows both sides alike and cannot
-   * fail it; only work that nesting itself adds moves it.
+   * How many characters the block parser scans per character of `src`: it trims each line
+   * it visits at each level, so summing the trimmed lengths counts that work. A count, not
+   * a timing, so a slow or busy CI runner can't fail it.
    */
-  const costOverFlat = (nested: string, flat: string): number => {
-    expect(flat.length).toBe(nested.length)
-    const median = (src: string): number => {
-      const runs = Array.from({ length: 5 }, () => time(src).ms).sort((a, b) => a - b)
-      return runs[2]
+  const scansPerChar = (src: string): number => {
+    const { trim, trimStart } = String.prototype
+    let scanned = 0
+    String.prototype.trim = function () {
+      scanned += this.length
+      return trim.call(this)
     }
-    median(flat) // warm the JIT before timing either side
-    return median(nested) / Math.max(median(flat), 1)
+    String.prototype.trimStart = function () {
+      scanned += this.length
+      return trimStart.call(this)
+    }
+    try {
+      parseMarkdown(src)
+    } finally {
+      String.prototype.trim = trim
+      String.prototype.trimStart = trimStart
+    }
+    return scanned / src.length
   }
 
-  it('stays linear on thousands of increasingly nested quote lines (2 MB)', () => {
-    const lines = (marker: string): string =>
-      Array.from({ length: 2000 }, (_, i) => marker.repeat(i + 1) + ' x').join('\n')
-    // About 1.3x the flat text; without the nesting cap it was about 4x.
-    const ratio = costOverFlat(lines('>'), lines('a'))
-    expect(ratio, `nested quotes took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(2.5)
+  it.each([
+    ['increasingly nested quote lines', (i: number) => '>'.repeat(i + 1) + ' x'],
+    ['deeply indented list lines', (i: number) => ' '.repeat(i * 2) + '- x']
+  ])('does linear work on %s', (_label, line) => {
+    const doc = (n: number): string => Array.from({ length: n }, (_, i) => line(i)).join('\n')
+    // Doubling the depth must not raise the work per character. Without the nesting cap
+    // every level re-walks the lines below it, and the work per character doubles too.
+    expect(scansPerChar(doc(600)) / scansPerChar(doc(300))).toBeLessThan(1.3)
   })
 
-  it('stays linear on deeply indented list lines', () => {
-    const lines = (indent: string): string =>
-      Array.from({ length: 1000 }, (_, i) => indent.repeat(i * 2) + '- x').join('\n')
-    // About 1.8x the flat text; without the nesting cap it was about 9x.
-    const ratio = costOverFlat(lines(' '), lines('a'))
-    expect(ratio, `nested lists took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(4)
+  it('reads a very long run of spaces in paragraph text in linear time', () => {
+    // Trimming with /\s+$/ retried from every space: about six seconds at this length, against
+    // a few milliseconds. The bound is far above any slow runner's time for the latter.
+    const { blocks, ms } = time('a\n' + ' '.repeat(60_000) + 'x')
+    expect(blocks).toHaveLength(1)
+    expect(ms).toBeLessThan(2000)
   })
 
   it('still nests to the cap normally', () => {
