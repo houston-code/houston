@@ -68,6 +68,7 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
+      # The same targets and runners as LEGS in scripts/ci-plan.mjs, which `soak-retry` uses.
       matrix:
         include:
           # 22.04, like ci.yml's Linux package leg: it lets bubblewrap make user
@@ -75,11 +76,12 @@ jobs:
           - { target: linux-x64, os: ubuntu-22.04 }
           - { target: mac-arm64, os: macos-15 }
           - { target: win-x64, os: windows-2025 }
-    env:
+    env: &soak-env
       LONG: ${{ github.event.schedule == '11 1 * * 0' }}
       INPUT_TURNS: ${{ inputs.turns }}
       INPUT_STEPS: ${{ inputs.steps }}
-    steps:
+    # Anchored: `soak-retry` below runs these same steps.
+    steps: &soak-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -117,8 +119,55 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  alert:
+  # When the hosted macOS pool is out of capacity, GitHub drops a queued leg after about 15
+  # minutes without running a step. That says nothing about memory, so such a leg gets one
+  # more wait for a runner. A leg that did start is never run again: a failed budget stands.
+  # `!cancelled()` because a job whose dependency did not succeed is skipped by default.
+  soak-retry-plan:
     needs: [soak]
+    if: ${{ !cancelled() && needs.soak.result != 'success' }}
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # checkout, for the script
+      actions: read # list this run's jobs
+    outputs:
+      retry: ${{ steps.decide.outputs.retry }}
+      matrix: ${{ steps.decide.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+        with:
+          cache: 'false'
+      # No `npm ci`: the script uses only node built-ins and the gh CLI on the runner.
+      - name: Find the soak legs that never got a runner
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node scripts/ci-retry-legs.mjs soak >> "$GITHUB_OUTPUT"
+
+  soak-retry:
+    name: soak-retry (${{ matrix.target }})
+    needs: [soak-retry-plan]
+    if: ${{ !cancelled() && needs.soak-retry-plan.outputs.retry == 'true' }}
+    timeout-minutes: 240
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.soak-retry-plan.outputs.matrix) }}
+    env: *soak-env
+    steps: *soak-steps
+
+  alert:
+    needs: [soak, soak-retry-plan, soak-retry]
     if: >-
       always() && github.event_name == 'schedule'
       && !cancelled() && !contains(needs.*.result, 'cancelled')
@@ -127,4 +176,7 @@ jobs:
       issues: write
     with:
       workflow: Memory soak
-      failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'abandoned') }}
+      # A retry that passed clears the run: it only ever runs when no soak leg failed.
+      failed: >-
+        ${{ needs.soak-retry.result != 'success'
+        && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'abandoned')) }}

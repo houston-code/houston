@@ -31,3 +31,13 @@ describe('memory-soak.yml concurrency', () => {
     expect(doc.concurrency['cancel-in-progress']).toBe(true)
   })
 })
+
+describe('memory-soak.yml retry of a leg that never got a runner', () => {
+  const { soak, 'soak-retry': retry } = doc.jobs
+
+  it('runs the same soak again, with the same settings', () => {
+    expect(retry.steps).toEqual(soak.steps)
+    expect(retry.env).toEqual(soak.env)
+    expect(retry['timeout-minutes']).toBe(soak['timeout-minutes'])
+  })
+})
