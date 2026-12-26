@@ -104,3 +104,29 @@ describe('ci.yml alert', () => {
     expect(report(job, { build: 'abandoned', 'warm-caches': 'abandoned' }).failed).toBe(true)
   })
 })
+
+/**
+ * A soak leg GitHub never gave a runner is run once more. The alert follows the retry: an
+ * issue for a run whose every leg passed in the end would report a memory regression that
+ * isn't there.
+ */
+describe('memory-soak.yml alert', () => {
+  const { job } = callers.find((c) => c.label === 'memory-soak.yml alert')!
+  const lost = { soak: 'abandoned', 'soak-retry-plan': 'success' }
+
+  it('stays green when the leg that got no runner passed on its retry', () => {
+    expect(report(job, { ...lost, 'soak-retry': 'success' })).toEqual({ runs: true, failed: false })
+  })
+
+  it.each(['failure', 'abandoned'])('reports failed when the retry ended in `%s`', (result) => {
+    expect(report(job, { ...lost, 'soak-retry': result })).toEqual({ runs: true, failed: true })
+  })
+
+  it('reports failed when a leg failed and nothing was retried', () => {
+    expect(report(job, { soak: 'failure', 'soak-retry-plan': 'success', 'soak-retry': 'skipped' }).failed).toBe(true)
+  })
+
+  it('reports failed when the retry could not be planned', () => {
+    expect(report(job, { soak: 'abandoned', 'soak-retry-plan': 'failure' }).failed).toBe(true)
+  })
+})

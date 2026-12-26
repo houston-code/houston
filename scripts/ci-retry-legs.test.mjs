@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { load } from 'js-yaml'
 import { describe, it, expect } from 'vitest'
 import { decide, neverStarted, outputs } from './ci-retry-legs.mjs'
 import { LEGS } from './ci-plan.mjs'
@@ -74,6 +76,31 @@ describe('ci-retry-legs decide', () => {
   it('retries nothing for a leg the plan does not know', () => {
     expect(decide([unacquired('mac-arm64'), unacquired('solaris-sparc')]).legs).toEqual([])
     expect(decide([unacquired('constructor')]).legs).toEqual([])
+  })
+})
+
+describe('ci-retry-legs decide for the memory soak', () => {
+  const soak = (target, job) => ({ ...job(target), name: `soak (${target})` })
+
+  it('retries the soak leg that never got a runner', () => {
+    const jobs = [soak('linux-x64', ok), soak('mac-arm64', unacquired), soak('win-x64', ok)]
+    expect(decide(jobs, 'soak').legs).toEqual(['mac-arm64'])
+  })
+
+  it('retries nothing when a soak leg ran and failed', () => {
+    const failed = done('soak (win-x64)', 'failure')
+    expect(decide([soak('linux-x64', ok), soak('mac-arm64', unacquired), failed], 'soak').legs).toEqual([])
+  })
+
+  it('retries on the runner the soak itself uses', () => {
+    const { jobs } = load(readFileSync(new URL('../.github/workflows/memory-soak.yml', import.meta.url), 'utf8'))
+    for (const { target, os } of jobs.soak.strategy.matrix.include) expect(LEGS[target]?.os, target).toBe(os)
+  })
+
+  it('looks only at the matrix it was asked about', () => {
+    expect(decide([ok('linux-x64'), soak('mac-arm64', unacquired)]).legs).toEqual([])
+    expect(decide([soak('linux-x64', ok), unacquired('mac-arm64')], 'soak').legs).toEqual([])
+    expect(decide([{ ...unacquired('mac-arm64'), name: 'soak-retry (mac-arm64)' }], 'soak').legs).toEqual([])
   })
 })
 
