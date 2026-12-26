@@ -239,7 +239,7 @@ describe('ConnectModel reopened from a finished step 1', () => {
     return {
       ...base,
       providers: base.providers.map((p) => (p.id === 'anthropic' ? { ...p, hasKey: true } : p)),
-      selected: { providerId: 'anthropic', model: 'claude-opus-5-5' }
+      selected: { providerId: 'anthropic', model: 'claude-opus-5-6' }
     }
   }
 
@@ -250,7 +250,7 @@ describe('ConnectModel reopened from a finished step 1', () => {
     expect(screen.getByRole('radio', { name: /Anthropic/ })).toHaveTextContent('(connected)')
     expect(screen.getByText('Key saved for Anthropic')).toBeInTheDocument()
     expect(screen.queryByLabelText('API key')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Model')).toHaveValue('claude-opus-5-5')
+    expect(screen.getByLabelText('Model')).toHaveValue('claude-opus-5-6')
   })
 
   it('switches models without touching the key', async () => {

@@ -54,6 +54,8 @@ describe('anthropic thinking', () => {
 
   it('flags only the prefix-bound (preserved thinking) releases', () => {
     for (const id of [
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
       'claude-opus-5-5',
       'claude-sonnet-5-5',
       'claude-fable-5-1',
@@ -69,7 +71,7 @@ describe('anthropic thinking', () => {
   })
 
   it('maps off to the lowest effort on models that think regardless', () => {
-    for (const id of ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-fable-5-2', 'claude-mythos-5']) {
+    for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-fable-5-2', 'claude-mythos-5']) {
       expect(anthropicThinksByDefault(id)).toBe(true)
       expect(anthropicThinking(id, 'off')).toMatchObject({ kind: 'adaptive', effort: 'low', display: 'omitted' })
       expect(anthropicThinking(id, undefined)).toMatchObject({ effort: 'low' })

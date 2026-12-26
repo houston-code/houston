@@ -153,6 +153,9 @@ describe('modelPricing', () => {
     expect(modelPricing('anthropic.claude-opus-5-5')).toEqual({ input: 4, output: 20, cacheRead: 0.2 })
     expect(modelPricing('claude-sonnet-5')).toEqual({ input: 2, output: 10 })
     expect(modelPricing('claude-sonnet-5-5')).toEqual({ input: 2, output: 10, cacheRead: 0.1 })
+    // 5.6 kept the 5.5 rates, cache reads included.
+    expect(modelPricing('claude-opus-5-6')).toEqual({ input: 4, output: 20, cacheRead: 0.2 })
+    expect(modelPricing('claude-sonnet-5-6')).toEqual({ input: 2, output: 10, cacheRead: 0.1 })
     expect(modelPricing('claude-fable-5-1')).toEqual({ input: 10, output: 50, cacheRead: 0.25 })
     expect(modelPricing('claude-mythos-5-1')).toEqual({ input: 10, output: 50, cacheRead: 0.25 })
     // Fable / Mythos 5.2 dropped the base rate and kept the 0.025x cache read.
@@ -407,6 +410,8 @@ describe('modelCapabilities', () => {
     ['claude-fable-5', true, true],
     ['claude-fable-5-1', true, true],
     ['claude-fable-5-2', true, true],
+    ['claude-opus-5-6', true, true],
+    ['claude-sonnet-5-6', true, true],
     ['claude-opus-5-5', true, true],
     ['claude-sonnet-5-5', true, true],
     ['claude-opus-4-8', true, true],

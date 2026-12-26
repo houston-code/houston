@@ -300,7 +300,7 @@ function migrate(raw: Partial<AppSettings>): AppSettings {
   // v9: the Claude 5.x lineup (Fable 5.1, Opus 5.5, Sonnet 5.5). Scoped like the v3 Fable
   // add so a user's deleted defaults stay deleted; nothing is pruned, since the releases
   // they supersede still serve. (The Fable 5.1 add is a no-op since v16 replaced it in the
-  // seed with Fable 5.2.)
+  // seed with Fable 5.2, and the Opus and Sonnet 5.5 adds since v19 replaced them with 5.6.)
   if (fromVersion < 9) {
     providers = backfillDefaultModels(providers, ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5'])
   }
@@ -337,6 +337,9 @@ function migrate(raw: Partial<AppSettings>): AppSettings {
   if (fromVersion < 17) providers = backfillDefaultModels(providers, ['gpt-6.2-astra', 'gpt-6.2-sol'])
   // v18: GPT-6.3 Astra. Scoped; gpt-6.2-astra, which it replaces in the seed, still serves.
   if (fromVersion < 18) providers = backfillDefaultModels(providers, ['gpt-6.3-astra'])
+  // v19: Claude Opus 5.6 and Sonnet 5.6. Scoped; the 5.5 releases they replace in the seed
+  // still serve.
+  if (fromVersion < 19) providers = backfillDefaultModels(providers, ['claude-opus-5-6', 'claude-sonnet-5-6'])
   const merged: AppSettings = {
     ...base,
     ...upgraded,

@@ -418,7 +418,9 @@ export function createMessagesProvider(
           if (delta.type === 'text_delta') {
             yield { type: 'text', text: delta.text }
           } else if (delta.type === 'thinking_delta') {
-            yield { type: 'reasoning', text: delta.thinking }
+            // Opus and Sonnet 5.6 send an empty delta about once a second while they think,
+            // only to hold the connection open; the summary follows when the block ends.
+            if (delta.thinking) yield { type: 'reasoning', text: delta.thinking }
           } else if (delta.type === 'input_json_delta') {
             const buf = toolBuffers.get(event.index)
             if (buf) buf.json += delta.partial_json

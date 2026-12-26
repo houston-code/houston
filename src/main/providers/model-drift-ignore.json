@@ -1,8 +1,10 @@
 {
   "$comment": "Models the daily model-drift workflow should not flag: released, but deliberately not seeded as defaults. Each needs a reason. Remove an entry to have it flagged again.",
   "ignore": [
-    { "id": "claude-opus-5", "reason": "Superseded by claude-opus-5-5 at a lower price." },
-    { "id": "claude-sonnet-5", "reason": "Superseded by claude-sonnet-5-5 at the same price." },
+    { "id": "claude-opus-5-5", "reason": "Superseded by claude-opus-5-6 at the same price." },
+    { "id": "claude-sonnet-5-5", "reason": "Superseded by claude-sonnet-5-6 at the same price." },
+    { "id": "claude-opus-5", "reason": "Superseded by claude-opus-5-6 at a lower price." },
+    { "id": "claude-sonnet-5", "reason": "Superseded by claude-sonnet-5-6 at the same price." },
     { "id": "claude-fable-5-1", "reason": "Superseded by claude-fable-5-2, which is cheaper." },
     { "id": "claude-fable-5", "reason": "Superseded by claude-fable-5-2, which is cheaper." },
     { "id": "claude-mythos-5", "reason": "Project Glasswing only; not generally available." },

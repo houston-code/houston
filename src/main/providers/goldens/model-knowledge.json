@@ -148,6 +148,31 @@
         "geminiSignedCalls": false
       }
     },
+    "claude-opus-5-6": {
+      "window": 1000000,
+      "maxOutput": 128000,
+      "pricing": {
+        "input": 4,
+        "output": 20,
+        "cacheRead": 0.2
+      },
+      "caps": {
+        "vision": true,
+        "reasoning": true
+      },
+      "tools": true,
+      "gates": {
+        "anthropicThinking": true,
+        "anthropicLegacy": false,
+        "anthropicInterleaved": false,
+        "anthropicXhigh": true,
+        "anthropicPreserved": true,
+        "anthropicThinksByDefault": true,
+        "openaiReasoning": false,
+        "geminiThinking": false,
+        "geminiSignedCalls": false
+      }
+    },
     "claude-opus-5-5": {
       "window": 1000000,
       "maxOutput": 128000,
@@ -360,6 +385,31 @@
         "anthropicXhigh": false,
         "anthropicPreserved": false,
         "anthropicThinksByDefault": false,
+        "openaiReasoning": false,
+        "geminiThinking": false,
+        "geminiSignedCalls": false
+      }
+    },
+    "claude-sonnet-5-6": {
+      "window": 1000000,
+      "maxOutput": 128000,
+      "pricing": {
+        "input": 2,
+        "output": 10,
+        "cacheRead": 0.1
+      },
+      "caps": {
+        "vision": true,
+        "reasoning": true
+      },
+      "tools": true,
+      "gates": {
+        "anthropicThinking": true,
+        "anthropicLegacy": false,
+        "anthropicInterleaved": false,
+        "anthropicXhigh": true,
+        "anthropicPreserved": true,
+        "anthropicThinksByDefault": true,
         "openaiReasoning": false,
         "geminiThinking": false,
         "geminiSignedCalls": false
@@ -2872,6 +2922,7 @@
       "anthropic.claude-fable-5-1",
       "claude-fable-5-1",
       "claude-fable-5",
+      "claude-opus-5-6",
       "anthropic.claude-opus-5-5",
       "claude-opus-5-5",
       "claude-opus-5",
@@ -2884,6 +2935,7 @@
       "anthropic.claude-opus-4-1-20250805-v1:0",
       "claude-opus-4-1",
       "claude-3-opus-20240229",
+      "claude-sonnet-5-6",
       "anthropic.claude-sonnet-5-5",
       "claude-sonnet-5-5",
       "claude-sonnet-5-5@20260901",
@@ -3037,6 +3089,7 @@
       "claude-mythos-5-2",
       "claude-mythos-5-1",
       "claude-mythos-5",
+      "claude-opus-5-6",
       "claude-opus-5-5",
       "claude-opus-5",
       "claude-opus-4-8",
@@ -3047,6 +3100,7 @@
       "claude-opus-4-20250514",
       "claude-opus-4-1",
       "claude-3-opus-20240229",
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-sonnet-5-5@20260901",
       "claude-sonnet-5",
@@ -3126,6 +3180,7 @@
       "claude-mythos-5-2",
       "claude-mythos-5-1",
       "claude-mythos-5",
+      "claude-opus-5-6",
       "claude-opus-5-5",
       "claude-opus-5",
       "claude-opus-4-8",
@@ -3136,6 +3191,7 @@
       "claude-opus-4-20250514",
       "claude-opus-4-1",
       "claude-3-opus-20240229",
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-sonnet-5-5@20260901",
       "claude-sonnet-5",
@@ -3251,6 +3307,7 @@
       "claude-mythos-5-2",
       "claude-mythos-5-1",
       "claude-mythos-5",
+      "claude-opus-5-6",
       "claude-opus-5-5",
       "claude-opus-5",
       "claude-opus-4-8",
@@ -3261,6 +3318,7 @@
       "claude-opus-4-20250514",
       "claude-opus-4-1",
       "claude-3-opus-20240229",
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-sonnet-5-5@20260901",
       "claude-sonnet-5",
@@ -3300,6 +3358,7 @@
       "anthropic.claude-fable-5-1",
       "claude-fable-5-1",
       "claude-fable-5",
+      "claude-opus-5-6",
       "anthropic.claude-opus-5-5",
       "claude-opus-5-5",
       "claude-opus-5",
@@ -3312,6 +3371,7 @@
       "anthropic.claude-opus-4-1-20250805-v1:0",
       "claude-opus-4-1",
       "claude-3-opus-20240229",
+      "claude-sonnet-5-6",
       "anthropic.claude-sonnet-5-5",
       "claude-sonnet-5-5",
       "claude-sonnet-5-5@20260901",

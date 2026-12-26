@@ -24,6 +24,9 @@ import type { ProviderConfig, ProviderKind } from './types'
  * starts with and what "Fetch" returns (see `listModels` in main/providers/index.ts).
  * A starting point like every other seeded model list: which of them an account can
  * actually invoke depends on its region and model access, so the user edits it.
+ *
+ * Opus and Sonnet stay on 5.5: Bedrock serves 5.6 only on its older `bedrock-runtime`
+ * endpoint, and Houston's client (bedrock.ts) uses the newer Mantle one.
  */
 export const BEDROCK_MODELS: string[] = [
   'anthropic.claude-fable-5-2',
@@ -40,8 +43,8 @@ export const BEDROCK_MODELS: string[] = [
  */
 export const VERTEX_MODELS: string[] = [
   'claude-fable-5-2',
-  'claude-opus-5-5',
-  'claude-sonnet-5-5',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
   'claude-haiku-5-5'
 ]
 
@@ -49,13 +52,13 @@ export const VERTEX_MODELS: string[] = [
  * Claude models on Microsoft Foundry, addressed with the bare id. The Foundry client
  * omits the models endpoint outright, so this is the same curated-list contract as
  * {@link BEDROCK_MODELS}: which of them a resource serves depends on what has been
- * deployed to it, so the user edits the list. Opus stays on 4.8 here: Fable 5.2,
- * Sonnet 5.5 and Haiku 5.5 are documented on Foundry, Opus 5.5 was not when this was set.
+ * deployed to it, so the user edits the list. Opus 5.6 needs a deployment hosted
+ * on Anthropic; one hosted on Azure can't serve it.
  */
 export const FOUNDRY_MODELS: string[] = [
   'claude-fable-5-2',
-  'claude-opus-4-8',
-  'claude-sonnet-5-5',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
   'claude-haiku-5-5'
 ]
 

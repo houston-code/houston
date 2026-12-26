@@ -112,7 +112,7 @@ describe('anthropic request reasoning params', () => {
   })
 
   it('opts preserved-thinking models into drop_block so an edited history does not 400', async () => {
-    for (const model of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-fable-5-2']) {
+    for (const model of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-fable-5-2']) {
       const params = await captureRequest({ model, reasoningEffort: 'high' })
       expect(params.thinking).toEqual({
         type: 'adaptive',
@@ -473,6 +473,36 @@ describe('anthropic usage reporting', () => {
     expect(usage.inputTokens).toBe(1000)
     expect(usage.cacheReadTokens).toBeUndefined()
     expect(usage.cacheWriteTokens).toBeUndefined()
+  })
+})
+
+describe('thinking keepalives', () => {
+  it('drops the empty deltas a model sends while it thinks, and keeps the summary', async () => {
+    const thinking = (text: string) => ({
+      type: 'content_block_delta',
+      index: 0,
+      delta: { type: 'thinking_delta', thinking: text }
+    })
+    h.stream.mockReturnValue({
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }
+        yield thinking('')
+        yield thinking('')
+        yield thinking('Weighed two options.')
+        yield { type: 'content_block_stop', index: 0 }
+      },
+      finalMessage: async () => ({
+        content: [{ type: 'thinking', thinking: 'Weighed two options.', signature: 'sig' }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 1, output_tokens: 1 }
+      })
+    })
+    const events: unknown[] = []
+    const req = { model: 'claude-opus-5-6', reasoningEffort: 'high', messages: [{ role: 'user', content: 'hi' }] }
+    for await (const ev of createAnthropicProvider('sk-test').streamChat(req as ChatRequest)) {
+      if (ev.type === 'reasoning') events.push(ev)
+    }
+    expect(events).toEqual([{ type: 'reasoning', text: 'Weighed two options.' }])
   })
 })
 

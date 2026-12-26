@@ -78,15 +78,15 @@ describe('defaultSettings', () => {
     expect(gemini.defaultModel).toBe('gemini-3.8-flash')
   })
 
-  it('seeds the current Claude lineup with Opus 5.5 as the default', () => {
+  it('seeds the current Claude lineup with Opus 5.6 as the default', () => {
     const anthropic = defaultSettings().providers.find((p) => p.id === 'anthropic')!
     expect(anthropic.models.map((m) => m.id)).toEqual([
       'claude-fable-5-2',
-      'claude-opus-5-5',
-      'claude-sonnet-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
       'claude-haiku-5-5'
     ])
-    expect(anthropic.defaultModel).toBe('claude-opus-5-5')
+    expect(anthropic.defaultModel).toBe('claude-opus-5-6')
   })
 
   it('seeds built-in models as ids only, with no hardcoded display label', () => {

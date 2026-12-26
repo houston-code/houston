@@ -3,7 +3,7 @@ import type { AppSettings, ApprovalPolicy, ProviderConfig, SelectedModel } from 
 import { DEFAULT_SEARCH_PROVIDER_ID } from './search'
 import { pickDefaultModel } from './models'
 
-export const SETTINGS_SCHEMA_VERSION = 18
+export const SETTINGS_SCHEMA_VERSION = 19
 
 /**
  * The reasoning effort a fresh install starts at. Coding and long agentic turns are the
@@ -92,11 +92,11 @@ export function defaultProviders(): ProviderConfig[] {
       // One model per tier.
       models: [
         { id: 'claude-fable-5-2' },
-        { id: 'claude-opus-5-5' },
-        { id: 'claude-sonnet-5-5' },
+        { id: 'claude-opus-5-6' },
+        { id: 'claude-sonnet-5-6' },
         { id: 'claude-haiku-5-5' }
       ],
-      defaultModel: 'claude-opus-5-5',
+      defaultModel: 'claude-opus-5-6',
       requiresKey: true,
       hasKey: false,
       builtIn: true
