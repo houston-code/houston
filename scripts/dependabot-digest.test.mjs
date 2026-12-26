@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { checkFails, isFailing, failingPrs, digestBody, plan, TITLE, LABEL } from './dependabot-digest.mjs'
+import { checkFails, isFailing, failingPrs, digestBody, plan, publishCommands, TITLE, LABEL } from './dependabot-digest.mjs'
 
 // The gh calls live in main(); everything that decides *what* the digest says is pure, so it
 // is driven here with synthetic statusCheckRollup payloads shaped like `gh pr list --json`.
@@ -112,6 +113,40 @@ describe('plan', () => {
 
   it('does nothing when all green with no digest open — silence when there is no news', () => {
     expect(plan([], undefined)).toEqual({ action: 'none' })
+  })
+})
+
+describe('publishCommands', () => {
+  const base = { repo: 'o/r', body: 'red' }
+  const existing = { number: 42, title: TITLE }
+
+  it('opens the digest assigned to the given user', () => {
+    const [label, create] = publishCommands({ ...base, action: 'create', assignee: 'someone' })
+    expect(label.slice(0, 3)).toEqual(['label', 'create', LABEL])
+    expect(create).toEqual(['issue', 'create', '--repo', 'o/r', '--label', LABEL, '--assignee', 'someone', '--title', TITLE, '--body', 'red'])
+  })
+
+  it('assigns the open digest again when updating it', () => {
+    expect(publishCommands({ ...base, action: 'comment', existing, assignee: 'someone' })).toEqual([
+      ['issue', 'edit', '42', '--repo', 'o/r', '--add-assignee', 'someone'],
+      ['issue', 'comment', '42', '--repo', 'o/r', '--body', 'red']
+    ])
+  })
+
+  it('still publishes, unassigned, when no user is configured', () => {
+    for (const action of ['create', 'comment']) {
+      const commands = publishCommands({ ...base, action, existing, assignee: '' })
+      expect(commands.at(-1)).toContain('red')
+      expect(commands.flat().filter((a) => a.includes('assignee'))).toEqual([])
+    }
+  })
+})
+
+describe('the workflow', () => {
+  it('assigns the ALERT_ASSIGNEE user, never the repository owner, which can be an organization', () => {
+    const workflow = readFileSync(new URL('../.github/workflows/dependabot-digest.yml', import.meta.url), 'utf8')
+    expect(workflow).toContain('ASSIGNEE: ${{ vars.ALERT_ASSIGNEE }}')
+    expect(workflow).not.toContain('repository_owner')
   })
 })
 
