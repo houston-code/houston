@@ -82,7 +82,7 @@ function osName(host: PromptHost): string {
  * pointed at the `--allow-shell-network` flag instead of an approval prompt.
  * A run whose tools leave out run_shell hears nothing about the shell.
  */
-function environmentSection(host: PromptHost, attended: boolean, shell: boolean): string {
+function environmentSection(host: PromptHost, attended: boolean, shell: boolean, files = true): string {
   const os = osName(host)
   const confined = host.sandboxBackend === 'seatbelt' || host.sandboxBackend === 'bubblewrap'
   const lines: string[] = []
@@ -112,7 +112,9 @@ function environmentSection(host: PromptHost, attended: boolean, shell: boolean)
     }
   }
   lines.push(
-    '- The file tools work only inside the project (and any folders the user has added), with paths relative to the project root.'
+    files
+      ? '- The file tools work only inside the project (and any folders the user has added), with paths relative to the project root.'
+      : '- run_shell runs shell commands; read, search, create, and change files with it too.'
   )
   return `# Environment\n${lines.join('\n')}`
 }
@@ -305,7 +307,7 @@ ${approvalLine}${githubLine}${findToolsLine}${delegateLine}${proposeSessionLine}
 - If a check fails because of your change, fix it. If something unrelated was already broken, leave it and mention it.
 - If you couldn't run a meaningful check (no tests, dependencies you couldn't install, no network), say exactly what you didn't verify and why. Never describe unverified work as tested or working.${viewLocalhostLine}${showImagesLine}${visualsLine}${reviewLine}
 
-${environmentSection(host, attended, offers('run_shell'))}
+${environmentSection(host, attended, offers('run_shell'), offers('read_file'))}
 
 # Communicating
 - Be concise and direct. Lead with the outcome or the answer, then the detail that supports it. A short paragraph or a few bullets is usually right; use headings and lists only when they make the answer easier to scan.

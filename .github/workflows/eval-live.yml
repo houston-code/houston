@@ -1,426 +1,94 @@
 name: Task evals (live)
 
-# Scheduled live-model run of the task-level eval suite (src/main/agent/evals).
-#
-# THIS IS THE ONLY GUARD THAT CATCHES A QUALITY REGRESSION. The other two can't, by construction:
-#
-#   - The goldens catch a SHAPE change (the prompt text moved, a tool schema changed). They cannot
-#     tell you the change made the agent WORSE — that judgement is a human reading the diff, and
-#     `npm run goldens:update` accepts it in one command.
-#   - The scripted eval driver on every PR hands the agent a correct plan, so it grades EXECUTION.
-#     Gut the entire system prompt and the scripted suite still passes every task, because the
-#     answer was in the script.
-#
-# Only a real model solving a real task measures quality. This job runs the identical fixtures with
-# the script ignored, several attempts per task, and GRADES the result against the per-model baseline
-# checked in under src/main/agent/evals/baselines/. A task that collapses (every baseline attempt
-# passed, none does now) reds this job, and so does a run that falls below its baseline as a whole
-# (compareAggregate in evals/baseline.ts: a stratified test at 1%, for any fall short of a collapse,
-# which no single task's check can tell from noise at three attempts). A live score with nothing to compare it against would just be a log line, so
-# a missing baseline reds the job too, with the command to record one.
-#
-# WHICH MODELS. Three scheduled legs, each on a provider's low-cost model rather than its default:
-# claude-haiku-5-5 on anthropic weekly, gpt-6-luna on openai monthly, and gemini-3.5-flash-lite on
-# gemini quarterly. The question this job answers is "did a Houston change make the agent worse",
-# and a model that sometimes fails answers it: when their baselines were recorded (2026-11-16, three
-# attempts at each of 29 tasks) Haiku solved 77 of 87 attempts, luna 73 and flash-lite 57, so each
-# has room to regress into, where the larger models solve nearly everything. The legs on the other
-# two providers see a change that hurts only one provider's adapter or prompt notes. Each cadence
-# follows what a run costs: Haiku $0.67 a run weekly (about $2.90 a month), luna $0.45 monthly, and
-# flash-lite $8.62 quarterly (about $2.90 a month averaged; that model has no prompt caching, so
-# every request pays the full input price), about $6.20 a month in all. The `resolve` job maps each
-# cron to its leg (see WHICH LEG there).
-#
-# Dispatch the workflow with a `model` input to score another model on demand, e.g. the default
-# model before a release; that model needs its own baseline, and a task its baseline predates is
-# reported as unrecorded rather than failed. Dispatch with `record` to make that baseline here, with
-# the repository's key: the run uploads the file as an artifact to review and commit.
-#
-# WHY IT STILL NEVER GATES A PR. The result is non-deterministic (a model can fail a task it passed
-# yesterday) and metered. A flaky, billed gate on every PR would train everyone to re-run it until
-# green, which is worse than no signal. Hence: scheduled runs, weekly at most, failing a single task
-# only on a collapse and the run only on a significant fall. A task that regresses HERE is a quality/model signal; a task that
-# fails SCRIPTED is a harness regression and reds the PR that caused it.
-#
-# THIS WORKFLOW NEVER PUBLISHES ANYTHING (it only uploads Actions artifacts: every run's run
-# record, and a recording run's baseline): `permissions: contents: read`, no build/dist/release
-# step, and the only secret in scope is the model API key (step-scoped, never at job level). It is a
-# separate file from ci.yml for the same reason provider-canary.yml is: ci.yml's packaging
-# matrix guarantees "no live API credential in scope", and folding an eval leg into it would
-# erode the posture.
-#
-# SHELL POSTURE. The eval driver auto-approves every tool call, including an unsandboxed shell (the
-# ubuntu runner has no Seatbelt and may have no bubblewrap, and `full-auto` deliberately cannot
-# auto-approve an unconfined shell on its own). So a live model here really can run shell commands
-# unconfined. That is contained by the runner, not by Houston: the job is an ephemeral VM, the token
-# is read-only, and no publish credential is in scope. Do not add one.
+# EXPERIMENT BRANCH ONLY, not for main: a live A/B of the default toolset against run_shell
+# alone. Both arms run the same tasks at the same time, on the same commit and image.
 
 on:
-  schedule:
-    # One cron per leg. The resolve job maps each cron string to the provider, model and run cap
-    # it scores, so a cron added here needs an arm there: a scheduled run with none fails at that
-    # job, and eval-live-workflow.test.ts fails on the PR first. Cron has no timezone; these are
-    # fixed UTC. No two legs can overlap: the monthly and quarterly legs never share a day, and on
-    # a Monday that is the 3rd or the 5th the Haiku leg (09:00, about 80 minutes) is done hours
-    # before the other starts. Both start in the afternoon, clear of the morning slots the daily
-    # workflows use (06:00 to 10:11).
-    #
-    # claude-haiku-5-5: Mondays 09:00 UTC, an hour after provider-canary.yml (08:00), so the two
-    # don't contend.
-    #
-    # WEEKLY, NOT NIGHTLY. A full run takes about an hour and a quarter to an hour and a half (29
-    # tasks, three attempts each, one at a time), and a prompt or harness change that lowers task
-    # quality rarely needs catching within a day. The gate reds when a task falls more than one
-    # flaked attempt below its baseline, or when the whole run falls below it by more than noise;
-    # the whole-run check's 1% level is sized for this cadence (about one false red in two years
-    # of weekly runs), so the two less frequent legs below see fewer still.
-    - cron: '0 9 * * 1'
-    # gpt-6-luna: the 3rd of every month, 12:23 UTC. MONTHLY: the Haiku leg is the weekly gate,
-    # and this one is a second provider's view, which a change that hurts only that provider
-    # rarely needs within the week.
-    #
-    # This leg and the next sit off the hour on purpose: GitHub delays scheduled runs at the top
-    # of the hour under load, and can drop them, and one dropped here is a month unscored.
-    - cron: '23 12 3 * *'
-    # gemini-3.5-flash-lite: the 5th of January, April, July and October, 14:47 UTC. QUARTERLY,
-    # NOT MONTHLY, because one run costs about $8.62 (no prompt caching on this model, so every
-    # request pays the full input price): monthly, this leg alone would cost more than twice the
-    # other two together (about $3.35 a month), and quarterly it is about $2.90 a month averaged.
-    - cron: '47 14 5 1,4,7,10 *'
-  # On-demand run, e.g. to score a new model the day it ships without waiting for a scheduled slot.
   workflow_dispatch:
     inputs:
-      model:
-        description: 'Model id to score (default: claude-haiku-5-5 on anthropic, else the provider default model)'
-        required: false
+      models:
+        description: 'JSON list of provider/model ids'
+        default: '["anthropic/claude-haiku-5-5"]'
         type: string
-      provider:
-        description: 'Provider id: anthropic, openai or gemini'
-        required: false
-        default: 'anthropic'
+      tasks:
+        description: 'HOUSTON_EVAL_TASKS (blank: every task)'
+        default: ''
         type: string
       attempts:
-        description: 'Attempts per task, at most 5 (higher = less noise, more spend)'
-        required: false
-        default: '3'
+        default: '1'
         type: string
-      record:
-        description: 'Record a baseline for this model instead of grading against one (uploaded as an artifact to review and commit)'
-        required: false
-        default: false
-        type: boolean
+      cap:
+        description: 'Cost cap per arm and model, US dollars'
+        default: '2'
+        type: string
 
-# Names each run after what it scores, so the run list shows what a queued or running run holds
-# (see CONCURRENCY on the evals job) without opening it. A dispatch is named after its provider and
-# model, defaulted the way the resolve job defaults them. A scheduled run is named after its cron:
-# GitHub evaluates run-name before any job runs, with only the github, inputs and vars contexts, so
-# it can't read the resolve job's outputs, and naming the model here would need a second copy of the
-# cron-to-leg mapping. The `on.schedule` comments above and the evals job's name give the model.
-run-name: >-
-  Task evals (live): ${{ github.event_name == 'schedule' && format('scheduled {0}', github.event.schedule) || format('{0}/{1}{2}', inputs.provider || 'anthropic', inputs.model || ((inputs.provider || 'anthropic') == 'anthropic' && 'claude-haiku-5-5' || 'default'), inputs.record && ', recording' || '') }}
+run-name: 'Bash-only A/B: ${{ inputs.models }} x${{ inputs.attempts }}'
 
 permissions:
   contents: read
 
 env:
-  # No Electron runtime and no packaged browser are exercised here; skip the large browser download
-  # @playwright/test's postinstall would otherwise run during `npm ci`.
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
 jobs:
-  # WHICH LEG. This job decides what the run scores, and is the only place that does: the evals
-  # job's concurrency group and name, the API key it selects, the suite's HOUSTON_EVAL_PROVIDER,
-  # HOUSTON_EVAL_MODEL and HOUSTON_EVAL_MAX_RUN_USD, the run record's artifact name, and the alert's
-  # issue title all read its outputs. A scheduled run has no inputs, so its cron
-  # (github.event.schedule) picks the leg, one case arm per cron under `on.schedule`, each on one
-  # line in the same form (baselines.test.ts reads them to require each leg's baseline). A cron
-  # with no arm fails this job, naming the cron, rather than scoring some default, and the
-  # alert-resolve job reports it. This job has no `if:` and must never get one: a skipped resolve
-  # skips evals too, and a run that scored nothing must not read as a pass. A dispatch uses its
-  # inputs as it always has: the `provider` input (anthropic when empty) and the `model` input,
-  # which with none is claude-haiku-5-5 on anthropic and empty, so the provider's default model,
-  # on any other provider.
-  #
-  # The outputs: `provider`; `model`, the id the suite is handed (empty for the provider's
-  # default); `key`, the model or `default`, which keys the concurrency group and names the run
-  # record (an expression can't read src/shared/defaults.ts, so a provider's default stays
-  # `default` here); `artifact`, the run record's artifact name; and `max_run_usd`.
-  #
-  # PER-RUN CAPS (HOUSTON_EVAL_MAX_RUN_USD). Once a run has spent its cap, the driver starts no
-  # further attempt and fails the run, naming every task it didn't finish. Each scheduled leg's cap
-  # is sized from what its baseline recording cost (three attempts, 2026-11-16):
-  #
-  #   claude-haiku-5-5        $0.67 a run (graded runs before it $0.64-0.69)   cap  5, about 7x
-  #   gpt-6-luna              $0.45 a run                                       cap  5, about 11x
-  #   gemini-3.5-flash-lite   $8.62 a run (no prompt caching)                   cap 20, about 2.3x
-  #   any dispatch            any model, up to five attempts                    cap 25
-  #
-  # An unattended leg's cap stops a runaway at a few times a normal run, and stays far enough above
-  # one that a run taking more turns than usual still finishes: the flash-lite leg's 20 leaves
-  # $11 over its recording, where 5 would stop every one of its runs partway. A dispatch can pick
-  # any model at up to five attempts; the priciest run so far (gpt-6.1-sol, three attempts) cost
-  # $8-9, so about $15 at five, and flash-lite at five would be about $14. 25 leaves headroom over
-  # both.
-  #
-  # The dispatch inputs reach the script only through env, and it refuses any control character in
-  # them before writing an output: a newline in the `model` input would otherwise write an output
-  # line of its own, such as a larger run cap.
-  resolve:
-    timeout-minutes: 5
+  ab:
+    timeout-minutes: 240
     runs-on: ubuntu-24.04
-    # Reads only the event: no token, no checkout, no secret.
-    permissions: {}
-    outputs:
-      provider: ${{ steps.leg.outputs.provider }}
-      model: ${{ steps.leg.outputs.model }}
-      key: ${{ steps.leg.outputs.key }}
-      artifact: ${{ steps.leg.outputs.artifact }}
-      max_run_usd: ${{ steps.leg.outputs.max_run_usd }}
-    steps:
-      - name: Resolve the provider, model and run cap
-        id: leg
-        env:
-          EVENT: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
-          PROVIDER_INPUT: ${{ inputs.provider }}
-          MODEL_INPUT: ${{ inputs.model }}
-        run: |
-          set -euo pipefail
-          case "$EVENT" in
-            schedule)
-              case "$SCHEDULE" in
-                '0 9 * * 1') provider=anthropic model=claude-haiku-5-5 cap=5 ;;
-                '23 12 3 * *') provider=openai model=gpt-6-luna cap=5 ;;
-                '47 14 5 1,4,7,10 *') provider=gemini model=gemini-3.5-flash-lite cap=20 ;;
-                *) echo "::error::The schedule '$SCHEDULE' has no leg in eval-live.yml's resolve job. Every cron under on.schedule needs one."; exit 1 ;;
-              esac
-              ;;
-            workflow_dispatch)
-              case "$PROVIDER_INPUT$MODEL_INPUT" in
-                *[[:cntrl:]]*) echo "::error::The provider and model inputs must not hold a newline or other control character."; exit 1 ;;
-              esac
-              provider="${PROVIDER_INPUT:-anthropic}"
-              model="$MODEL_INPUT"
-              if [ -z "$model" ] && [ "$provider" = anthropic ]; then model=claude-haiku-5-5; fi
-              cap=25
-              ;;
-            *) echo "::error::eval-live.yml has no leg for a '$EVENT' event."; exit 1 ;;
-          esac
-          key="${model:-default}"
-          artifact="eval-run-${provider}-${key}"
-          {
-            echo "provider=$provider"
-            echo "model=$model"
-            echo "key=$key"
-            echo "artifact=${artifact//[!A-Za-z0-9._-]/-}"
-            echo "max_run_usd=$cap"
-          } >> "$GITHUB_OUTPUT"
-          echo "Scoring ${provider}/${key}, with a run cap of \$${cap}."
-
-  evals:
-    needs: [resolve]
-    name: evals (${{ needs.resolve.outputs.provider }}/${{ needs.resolve.outputs.key }})
-    # 29 tasks of real model latency over several turns each, plus install: 70-90 minutes for each
-    # scheduled leg when its baseline was recorded. A larger model dispatched by hand is slower,
-    # and the suite's own budget per attempt is generous, so this bounds a pathological run rather
-    # than a normal one.
-    timeout-minutes: 180
-    runs-on: ubuntu-24.04
-    # CONCURRENCY. One group per provider and model, and a run in progress is never cancelled.
-    # A live run takes an hour and a half or more and up to about $9 on a large model, and the
-    # single cancel-in-progress group this replaced let any dispatch or re-run kill another
-    # session's run of a different model (two died that way on 2026-11-12). The key leaves out
-    # the event and the mode on purpose: a scheduled leg, a dispatch and a recording of the same
-    # model wait for each other instead of sharing that model's rate limit, where the throttling
-    # would read as a regression in a graded run and lower the baseline a recording writes. Runs
-    # of different models, the scheduled legs among them, still run side by side.
-    #
-    # The key is the resolve job's, so a scheduled leg and a dispatch of that leg's model share a
-    # group. A dispatch's key holds the `model` input as typed, so only the same string shares a
-    # group. With no `model`, a provider other than anthropic is keyed `default`, a group apart
-    # from a dispatch that names that provider's default model, and a stray space makes another
-    # group too (the suite trims it).
-    #
-    # GitHub holds at most ONE waiting run per group: a third run with the same key cancels the
-    # one still waiting (cancel-in-progress: false spares only the running one). So before
-    # dispatching, check the run list (`gh run list --workflow eval-live.yml`; a dispatched run's
-    # name carries provider and model, and a scheduled run's its cron, see `on.schedule` for the
-    # model each cron scores) and wait while a run of the same model is queued. GitHub's
-    # `queue: max` would hold up to 100, but the actionlint ci.yml pins (1.7.12) rejects the
-    # key; switch to it once that accepts it.
-    #
-    # At the job, not the workflow: when a waiting scheduled run is displaced, this job is
-    # cancelled but the run goes on to the alert job, which reports it. A displaced
-    # workflow-level run is cancelled before any job starts, so nothing could say so.
-    concurrency:
-      group: eval-live-${{ needs.resolve.outputs.provider }}-${{ needs.resolve.outputs.key }}
-      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.models) }}
+        arm: [default, bash]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The suite itself throws on a missing key rather than skipping, so this can't go green
-      # empty-handed. Assert it here, before the install, so a misconfigured secret reds the job at an obvious
-      # step instead of surfacing as a column of identical provider errors that read like a regression.
-      # The key is the resolved provider's (the leg's on a scheduled run, the `provider` input on
-      # a dispatch). The three providers below are the ones this repository holds a key for; any
-      # other id stops here, naming them, instead of running with no key.
-      #
-      # It also refuses an `attempts` input above 5, a dispatch typo guard: every attempt is
-      # another full pass over all 29 tasks, so a stray 30 for 3 costs ten times a normal run and
-      # cannot finish inside the job's time limit anyway. Empty (every scheduled run) is the
-      # suite's default of 3. The suite trims the value, so the check does too.
-      - name: Require the model API key
-        env:
-          PROVIDER: ${{ needs.resolve.outputs.provider }}
-          ATTEMPTS: ${{ inputs.attempts }}
-          API_KEY: >-
-            ${{ needs.resolve.outputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY
-            || needs.resolve.outputs.provider == 'openai' && secrets.OPENAI_API_KEY
-            || needs.resolve.outputs.provider == 'gemini' && secrets.GEMINI_API_KEY
-            || '' }}
-        run: |
-          set -euo pipefail
-          case "$PROVIDER" in
-            anthropic) key_name=ANTHROPIC_API_KEY ;;
-            openai) key_name=OPENAI_API_KEY ;;
-            gemini) key_name=GEMINI_API_KEY ;;
-            *) echo "::error::No API key is wired up for provider '$PROVIDER'. This workflow can score anthropic, openai or gemini."; exit 1 ;;
-          esac
-          attempts="${ATTEMPTS:-}"
-          attempts="${attempts//[[:space:]]/}"
-          case "$attempts" in
-            '' | [1-5]) ;;
-            *[!0-9]* | 0*) echo "::error::The attempts input must be a whole number from 1 to 5, got '$ATTEMPTS'."; exit 1 ;;
-            *) echo "::error::The attempts input is $attempts, above the limit of 5. Each attempt runs every task again, so spend grows with it. The default is 3."; exit 1 ;;
-          esac
-          if [ -z "${API_KEY:-}" ]; then
-            echo "::error::${key_name} is empty or unset, so the live eval suite cannot run. Set the repo secret."
-            exit 1
-          fi
       - uses: ./.github/actions/setup-node
         with:
           install: full
-      # Drives the real model against every fixture, grades each task and then the whole run against
-      # the recorded baseline, and prints the scorecard (per-task pass rate, baseline delta, the tools
-      # each run reached for, wall-clock, estimated spend, and the whole-run check) to the job log.
-      # Fails on a regression, on an unrecorded model, or on a malformed baseline, but never on a
-      # single flaked attempt.
-      # On a SCHEDULED run there are no inputs, so the input-fed ones interpolate to an empty
-      # string — `env: FOO: ${{ inputs.foo }}` sets FOO='', it does not leave it unset. That is
-      # exactly how a nightly once resolved an empty model id and recorded a baseline of all zeros.
-      # The suite now treats an empty env var as unset (evals/config.ts) and validates the result,
-      # so passing them through unconditionally is safe and keeps the dispatch inputs meaningful.
-      # The provider, model and run cap come from the resolve job (see WHICH LEG there); its model
-      # is empty, so the provider's default, only on a dispatch with no `model` on a provider other
-      # than anthropic.
-      #
-      # Every run also writes its run record (HOUSTON_EVAL_OUT: per-task pass counts, cost, model,
-      # prompt hash, commit), which the last step keeps as an artifact, so any two runs can be
-      # compared later with `npm run eval:compare` and no key. The suite writes it before the gate
-      # reports, so a run that regressed keeps its record too.
-      - name: Score the task evals against the baseline
-        id: score
+      - name: Set up bubblewrap + unprivileged user namespaces
+        run: |
+          bash scripts/apt-install.sh bubblewrap
+          echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns || true
+          bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-net --die-with-parent /bin/bash -c ':'
+      - name: Run the arm
         env:
+          TARGET: ${{ matrix.model }}
+          ARM: ${{ matrix.arm }}
           HOUSTON_EVAL_LIVE: '1'
-          HOUSTON_EVAL_PROVIDER: ${{ needs.resolve.outputs.provider }}
-          HOUSTON_EVAL_MODEL: ${{ needs.resolve.outputs.model }}
+          HOUSTON_EVAL_TASKS: ${{ inputs.tasks }}
           HOUSTON_EVAL_ATTEMPTS: ${{ inputs.attempts }}
-          # `record` scores without grading and writes the model's baseline file (the next step
-          # uploads it). Empty, so unset to the suite, on every other run.
-          HOUSTON_EVAL_RECORD: ${{ inputs.record && '1' || '' }}
-          # A ceiling on the run's estimated spend, in USD, per leg (PER-RUN CAPS on the resolve
-          # job has each value and its basis).
-          HOUSTON_EVAL_MAX_RUN_USD: ${{ needs.resolve.outputs.max_run_usd }}
-          # Only the chosen provider's key reaches the step, exported under the name the suite
-          # reads (the provider-canary.yml pattern).
-          PROVIDER: ${{ needs.resolve.outputs.provider }}
-          API_KEY: >-
-            ${{ needs.resolve.outputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY
-            || needs.resolve.outputs.provider == 'openai' && secrets.OPENAI_API_KEY
-            || needs.resolve.outputs.provider == 'gemini' && secrets.GEMINI_API_KEY
-            || '' }}
+          HOUSTON_EVAL_MAX_RUN_USD: ${{ inputs.cap }}
+          API_KEY: ${{ startsWith(matrix.model, 'anthropic/') && secrets.ANTHROPIC_API_KEY || startsWith(matrix.model, 'openai/') && secrets.OPENAI_API_KEY || '' }}
         run: |
           set -euo pipefail
-          case "$PROVIDER" in
-            anthropic) key_name=ANTHROPIC_API_KEY ;;
-            openai) key_name=OPENAI_API_KEY ;;
-            gemini) key_name=GEMINI_API_KEY ;;
+          export HOUSTON_EVAL_PROVIDER="${TARGET%%/*}" HOUSTON_EVAL_MODEL="${TARGET#*/}"
+          case "$HOUSTON_EVAL_PROVIDER" in
+            anthropic) export ANTHROPIC_API_KEY="$API_KEY" ;;
+            openai) export OPENAI_API_KEY="$API_KEY" ;;
+            *) echo "::error::no key for $HOUSTON_EVAL_PROVIDER"; exit 1 ;;
           esac
-          export "${key_name}=${API_KEY}"
           unset API_KEY
-          export HOUSTON_EVAL_OUT="$RUNNER_TEMP/eval-run.json"
+          mkdir -p "$RUNNER_TEMP/out"
+          export HOUSTON_EVAL_AB_ARM="$ARM"
+          export HOUSTON_EVAL_AB_LOG="$RUNNER_TEMP/out/attempts-$HOUSTON_EVAL_MODEL-$ARM.jsonl"
+          export HOUSTON_EVAL_OUT="$RUNNER_TEMP/out/record-$HOUSTON_EVAL_MODEL-$ARM.json"
+          # Subagents pick their own tools, so neither arm gets them.
+          drop=dispatch_agent,dispatch_writable_agent
+          if [ "$ARM" = bash ]; then
+            drop="$drop,read_file,write_file,edit_file,multi_edit,apply_patch,notebook_edit,list_dir,search_files,glob,ast_grep"
+          fi
+          export HOUSTON_EVAL_DISALLOW="$drop"
           npm run eval
-      # A recording run commits nothing (the token is read-only): the baseline it wrote is
-      # uploaded for a person to review and commit, the same way as one recorded locally with
-      # `npm run eval:baseline`. Both steps also run when the scoring step failed: the suite
-      # writes the baseline before it reports, so a task that overran its time limit after
-      # being scored would otherwise throw away a complete recording.
-      - name: Collect the recorded baseline
-        if: ${{ !cancelled() && inputs.record }}
-        run: |
-          set -euo pipefail
-          mkdir "$RUNNER_TEMP/baseline"
-          git ls-files -z --modified --others --exclude-standard -- src/main/agent/evals/baselines \
-            | xargs -0 -I{} cp {} "$RUNNER_TEMP/baseline/"
-          ls -l "$RUNNER_TEMP/baseline"
-      - if: ${{ !cancelled() && inputs.record }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: eval-baseline
-          retention-days: 14
-          path: ${{ runner.temp }}/baseline
-          if-no-files-found: error
-      # The run record the scoring step wrote, kept long enough to compare a run against the
-      # weeks before it. It runs when scoring failed (a regression still has a record), and only
-      # warns when there is none: a run stopped before scoring (a missing key) has nothing to keep.
-      # The resolve job names it after provider and model; artifact names refuse '/' and a few
-      # other characters a model id may hold (an openai-compatible id such as org/model), so
-      # anything outside [A-Za-z0-9._-] becomes '-'.
-      - name: Upload the run record
+      - name: Name the artifact
         if: ${{ !cancelled() }}
+        id: name
+        env:
+          TARGET: ${{ matrix.model }}
+        run: echo "name=ab-${TARGET#*/}" >> "$GITHUB_OUTPUT"
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ needs.resolve.outputs.artifact }}
+          name: ${{ steps.name.outputs.name }}-${{ matrix.arm }}
           retention-days: 90
-          path: ${{ runner.temp }}/eval-run.json
-          if-no-files-found: warn
-
-  # Tell a human when a scheduled leg breaks: GitHub's own failure notification for a scheduled
-  # run goes to github-actions[bot]. Scheduled runs only; a hand-dispatched run already notifies
-  # whoever started it. See alert-on-failure.yml.
-  #
-  # Two issues, from two calls. `alert` keeps one per leg: its title carries the leg's provider and
-  # model, so a green weekly Haiku run can't close the issue a red monthly luna run opened. It runs
-  # only once the resolve job has named a leg. `alert-resolve` keeps one under the bare workflow
-  # name for a run that resolved no leg (a cron with no arm, a runner that never started, a run
-  # cancelled during that job), which can't say which leg it missed. Every scheduled run reports
-  # to it, so the next run that resolves a leg closes that issue, as the issue's text promises.
-  #
-  # Unlike the other callers, a CANCELLED scheduled run counts as a failure here. These scheduled
-  # runs are the only quality gate there is, so one that never finished (cancelled by hand, or
-  # displaced while it waited by a dispatch of the same model, see CONCURRENCY above) is a missed
-  # slot someone needs to hear about, not a non-event. Hence `always()` without the usual
-  # `!cancelled()`, so both jobs run in a cancelled run, and `failed` is anything short of
-  # success: a cancelled or skipped job reporting false would close an open alert as though the
-  # run had gone green.
-  alert-resolve:
-    needs: [resolve]
-    if: ${{ always() && github.event_name == 'schedule' }}
-    uses: ./.github/workflows/alert-on-failure.yml
-    permissions:
-      issues: write
-    with:
-      workflow: Task evals (live)
-      failed: ${{ needs.resolve.result != 'success' }}
-
-  alert:
-    needs: [resolve, evals]
-    if: ${{ always() && github.event_name == 'schedule' && needs.resolve.result == 'success' }}
-    uses: ./.github/workflows/alert-on-failure.yml
-    permissions:
-      issues: write
-    with:
-      workflow: >-
-        ${{ format('Task evals (live): {0}/{1}', needs.resolve.outputs.provider, needs.resolve.outputs.key) }}
-      failed: ${{ needs.evals.result != 'success' }}
+          path: ${{ runner.temp }}/out

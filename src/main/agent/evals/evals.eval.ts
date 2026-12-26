@@ -61,6 +61,7 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -179,6 +180,18 @@ const {
   maxRunUsd: MAX_RUN_USD
 } = resolveEvalConfig(process.env, defaultProviders())
 
+/**
+ * A tool A/B: HOUSTON_EVAL_AB_LOG=<file> appends one JSON line per attempt (tokens, model
+ * requests, every tool call) and scores without a baseline. HOUSTON_EVAL_DISALLOW names the
+ * tools that side goes without, through the same scope as the CLI's --disallowed-tools.
+ */
+const AB_LOG = (process.env.HOUSTON_EVAL_AB_LOG ?? '').trim() || undefined
+const AB_ARM = (process.env.HOUSTON_EVAL_AB_ARM ?? '').trim() || 'default'
+const DISALLOW = (process.env.HOUSTON_EVAL_DISALLOW ?? '')
+  .split(',')
+  .map((t) => t.trim())
+  .filter(Boolean)
+
 /** The run's dollar caps, stamped in the scorecard and the run record. */
 const CAPS: CostCaps = { attemptUsd: MAX_COST_USD, ...(MAX_RUN_USD !== undefined ? { runUsd: MAX_RUN_USD } : {}) }
 
@@ -279,7 +292,7 @@ function loadBaseline(): EvalBaseline {
   return parsed
 }
 
-const BASELINE = LIVE && !RECORD ? loadBaseline() : null
+const BASELINE = LIVE && !RECORD && !AB_LOG ? loadBaseline() : null
 
 /**
  * How long one live attempt may take: room for one shell command to run to
@@ -652,7 +665,8 @@ async function runAgent(ws: string, request: AgentRequest, hooks: AgentHooks): P
         messages: request.messages,
         // The CLI's --max-cost path: the loop stops the attempt at this cost (costCaps.ts
         // says why it sits far above a normal attempt). It never reaches the prompt.
-        overrides: { maxCostUsd: hooks.maxCostUsd }
+        overrides: { maxCostUsd: hooks.maxCostUsd },
+        ...(DISALLOW.length ? { toolScope: { disallowed: DISALLOW.map((tool) => ({ tool, match: '*' })) } } : {})
       },
       send,
       onMessages
@@ -778,6 +792,37 @@ async function runTask(task: EvalTask, { maxCostUsd = MAX_COST_USD }: { maxCostU
     trace(task.id, `closing message:\n${run.finalText.trim()}`)
     trace(task.id, run.receipt ? formatReceiptLines(run.receipt).join('\n') : 'no receipt')
     trace(task.id, `graded ${verdict.ok ? 'solved' : 'unsolved'}:\n${tail(verdict.output)}`)
+  }
+  if (AB_LOG) {
+    const usage = run.events.flatMap((e) => (e.type === 'usage' ? [e] : []))
+    const sum = (f: (e: (typeof usage)[number]) => number | undefined): number => usage.reduce((n, e) => n + (f(e) ?? 0), 0)
+    appendFileSync(
+      resolve(AB_LOG),
+      `${JSON.stringify({
+        arm: AB_ARM,
+        model: MODEL,
+        task: task.id,
+        passed: verdict.ok && !outcome.costCapped,
+        ...outcome,
+        requests: usage.length,
+        inputTokens: sum((e) => e.inputTokens + (e.delegatedInputTokens ?? 0)),
+        cacheReadTokens: sum((e) => e.cacheReadTokens),
+        cacheWriteTokens: sum((e) => e.cacheWriteTokens),
+        outputTokens: sum((e) => e.outputTokens),
+        costUsd: run.costUsd,
+        durationMs: run.durationMs,
+        approvals: run.approvals.length,
+        sandboxed: isSandboxed(),
+        offered: h.request?.tools?.map((t) => t.name),
+        promptId: run.promptId,
+        calls: run.calls.map((c) => ({
+          name: c.name,
+          ok: c.ok,
+          ran: c.ran,
+          ...(c.name === 'run_shell' ? { command: c.args.command } : { path: c.args.path })
+        }))
+      })}\n`
+    )
   }
   // Gone before the next attempt starts. Its workspace is this one's sibling, and an
   // agent that looks around (`ls ..`, a `find` for a missing package) would otherwise
