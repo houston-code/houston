@@ -25,11 +25,12 @@ import type { ProviderConfig, ProviderKind } from './types'
  * A starting point like every other seeded model list: which of them an account can
  * actually invoke depends on its region and model access, so the user edits it.
  *
- * Opus and Sonnet stay on 5.5: Bedrock serves 5.6 only on its older `bedrock-runtime`
- * endpoint, and Houston's client (bedrock.ts) uses the newer Mantle one.
+ * Opus and Sonnet stay on 5.5 and Fable on 5.1: Bedrock serves Opus 5.6, Sonnet 5.6 and
+ * Fable 5.2 only on its older `bedrock-runtime` endpoint, and Houston's client
+ * (bedrock.ts) uses the newer Mantle one.
  */
 export const BEDROCK_MODELS: string[] = [
-  'anthropic.claude-fable-5-2',
+  'anthropic.claude-fable-5-1',
   'anthropic.claude-opus-5-5',
   'anthropic.claude-sonnet-5-5',
   'anthropic.claude-haiku-5-5'
