@@ -187,6 +187,8 @@ const {
  */
 const AB_LOG = (process.env.HOUSTON_EVAL_AB_LOG ?? '').trim() || undefined
 const AB_ARM = (process.env.HOUSTON_EVAL_AB_ARM ?? '').trim() || 'default'
+const AB_DEADLINE_MS = 15 * 60_000
+const AB_TIMED_OUT = new Set<string>()
 const DISALLOW = (process.env.HOUSTON_EVAL_DISALLOW ?? '')
   .split(',')
   .map((t) => t.trim())
@@ -654,6 +656,15 @@ async function runAgent(ws: string, request: AgentRequest, hooks: AgentHooks): P
   }
 
   const started = Date.now()
+  // A/B only: an attempt past the deadline is stopped and scored as a failure, so a slow
+  // side is counted instead of taking the whole task down with the test timeout.
+  let timedOut = false
+  const deadline = AB_LOG
+    ? setTimeout(() => {
+        timedOut = true
+        cancelRun(runId)
+      }, AB_DEADLINE_MS)
+    : undefined
   try {
     await startRun(
       {
@@ -672,8 +683,10 @@ async function runAgent(ws: string, request: AgentRequest, hooks: AgentHooks): P
       onMessages
     )
   } finally {
+    clearTimeout(deadline)
     h.web = null
   }
+  if (timedOut) AB_TIMED_OUT.add(ws)
   const durationMs = Date.now() - started
 
   // The model's own order and arguments for each call come from the saved log: a call
@@ -802,7 +815,8 @@ async function runTask(task: EvalTask, { maxCostUsd = MAX_COST_USD }: { maxCostU
         arm: AB_ARM,
         model: MODEL,
         task: task.id,
-        passed: verdict.ok && !outcome.costCapped,
+        passed: verdict.ok && !outcome.costCapped && !AB_TIMED_OUT.has(ws),
+        timedOut: AB_TIMED_OUT.has(ws),
         ...outcome,
         requests: usage.length,
         inputTokens: sum((e) => e.inputTokens + (e.delegatedInputTokens ?? 0)),
@@ -812,6 +826,11 @@ async function runTask(task: EvalTask, { maxCostUsd = MAX_COST_USD }: { maxCostU
         costUsd: run.costUsd,
         durationMs: run.durationMs,
         approvals: run.approvals.length,
+        approvalReasons: run.events.flatMap((e) =>
+          e.type === 'tool_approval'
+            ? [Object.fromEntries(Object.entries(e).filter(([k]) => !['type', 'runId', 'callId', 'args', 'preview'].includes(k)))]
+            : []
+        ),
         sandboxed: isSandboxed(),
         offered: h.request?.tools?.map((t) => t.name),
         promptId: run.promptId,
