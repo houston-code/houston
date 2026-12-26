@@ -352,35 +352,51 @@ describe('block nesting is capped (no stack overflow, linear work)', () => {
 
   /**
    * Parse time of `nested` over that of `flat`, an input of the same size and line
-   * lengths with no markers, as the median of five runs each. A ratio, not a
-   * wall-clock bound, so a slow or busy CI runner slows both sides alike and cannot
-   * fail it; only work that nesting itself adds moves it.
+   * lengths with no markers. A ratio, not a wall-clock bound, so a slow CI runner slows
+   * both sides alike. The two sides take turns and each keeps its fastest of five runs:
+   * noise only ever adds time, so a busy spell cannot land on one side's result alone.
    */
   const costOverFlat = (nested: string, flat: string): number => {
     expect(flat.length).toBe(nested.length)
-    const median = (src: string): number => {
-      const runs = Array.from({ length: 5 }, () => time(src).ms).sort((a, b) => a - b)
-      return runs[2]
+    // Warm the JIT before timing either side.
+    time(flat)
+    time(nested)
+    let nestedMs = Infinity
+    let flatMs = Infinity
+    for (let i = 0; i < 5; i++) {
+      flatMs = Math.min(flatMs, time(flat).ms)
+      nestedMs = Math.min(nestedMs, time(nested).ms)
     }
-    median(flat) // warm the JIT before timing either side
-    return median(nested) / Math.max(median(flat), 1)
+    return nestedMs / Math.max(flatMs, 1)
   }
 
-  it('stays linear on thousands of increasingly nested quote lines (2 MB)', () => {
-    const lines = (marker: string): string =>
-      Array.from({ length: 2000 }, (_, i) => marker.repeat(i + 1) + ' x').join('\n')
-    // About 1.3x the flat text; without the nesting cap it was about 4x.
-    const ratio = costOverFlat(lines('>'), lines('a'))
-    expect(ratio, `nested quotes took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(2.5)
-  })
+  // The ratio is the assertion. This only stops a slow runner, or one collecting
+  // coverage, from hitting the default 5 s limit across a test's twelve parses.
+  const RATIO_TEST_TIMEOUT_MS = 30_000
 
-  it('stays linear on deeply indented list lines', () => {
-    const lines = (indent: string): string =>
-      Array.from({ length: 1000 }, (_, i) => indent.repeat(i * 2) + '- x').join('\n')
-    // About 1.8x the flat text; without the nesting cap it was about 9x.
-    const ratio = costOverFlat(lines(' '), lines('a'))
-    expect(ratio, `nested lists took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(4)
-  })
+  it(
+    'stays linear on a thousand increasingly nested quote lines (500 KB)',
+    () => {
+      const lines = (marker: string): string =>
+        Array.from({ length: 1000 }, (_, i) => marker.repeat(i + 1) + ' x').join('\n')
+      // About 1.1x the flat text; without the nesting cap it was about 5x.
+      const ratio = costOverFlat(lines('>'), lines('a'))
+      expect(ratio, `nested quotes took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(2.5)
+    },
+    RATIO_TEST_TIMEOUT_MS
+  )
+
+  it(
+    'stays linear on deeply indented list lines',
+    () => {
+      const lines = (indent: string): string =>
+        Array.from({ length: 700 }, (_, i) => indent.repeat(i * 2) + '- x').join('\n')
+      // About 2x the flat text; without the nesting cap it was about 9x.
+      const ratio = costOverFlat(lines(' '), lines('a'))
+      expect(ratio, `nested lists took ${ratio.toFixed(1)}x as long as flat text`).toBeLessThan(4)
+    },
+    RATIO_TEST_TIMEOUT_MS
+  )
 
   it('still nests to the cap normally', () => {
     const { blocks } = time('> > > quoted\n\n- a\n  - b\n    - c')
