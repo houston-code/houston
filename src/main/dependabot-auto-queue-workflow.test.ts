@@ -123,10 +123,13 @@ describe('Dependabot groups never hide a minor behind a major', () => {
   const config = load(readFileSync(resolve(root, '.github/dependabot.yml'), 'utf8')) as any
   const groups = config.updates.flatMap((u: any) => Object.entries(u.groups ?? {})) as [string, any][]
 
-  it('limits every group but the Anthropic SDKs to minor and patch updates', () => {
+  // Groups whose members must move together, majors included.
+  const LOCKSTEP = ['anthropic-sdks', 'setup-node']
+
+  it('limits every group but the lockstep ones to minor and patch updates', () => {
     expect(groups.length).toBeGreaterThan(0)
     for (const [name, group] of groups) {
-      if (name === 'anthropic-sdks') continue
+      if (LOCKSTEP.includes(name)) continue
       expect([...(group['update-types'] ?? [])].sort(), name).toEqual(['minor', 'patch'])
     }
   })
@@ -152,5 +155,23 @@ describe('Dependabot moves the Anthropic SDKs together', () => {
 
   it('lists the group first, since a dependency joins the first group it matches', () => {
     expect(Object.keys(npm.groups)[0]).toBe('anthropic-sdks')
+  })
+})
+
+describe('Dependabot moves the setup-node pins together', () => {
+  // action/action.yml must pin the same setup-node as the shared setup action
+  // (action-workflow.test.ts), so a PR that bumps only one of them can never pass.
+  const config = load(readFileSync(resolve(root, '.github/dependabot.yml'), 'utf8')) as any
+  const actions = config.updates.find((u: any) => u['package-ecosystem'] === 'github-actions')
+
+  it('covers both directories that pin it', () => {
+    expect(actions.directories).toEqual(expect.arrayContaining(['/.github/actions/*', '/action']))
+  })
+
+  it('groups setup-node alone, so both pins land in one PR and nothing else waits on it', () => {
+    expect(actions.groups['setup-node']).toEqual({
+      'group-by': 'dependency-name', // the default is one PR per directory
+      patterns: ['actions/setup-node']
+    })
   })
 })
