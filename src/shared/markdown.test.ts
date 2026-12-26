@@ -335,8 +335,10 @@ describe('block nesting is capped (no stack overflow, linear work)', () => {
     ['one line of nested quote markers', '>'.repeat(6122) + ' x'],
     ['alternating quotes and bullets', '> - '.repeat(5000) + 'x']
   ])('%s parses without throwing, quickly, and no deeper than the cap', (_label, src) => {
-    const { blocks, ms } = time(src)
-    expect(ms).toBeLessThan(100)
+    // The fastest of five runs: a busy machine only ever adds time, so one stall can't fail it.
+    const runs = Array.from({ length: 5 }, () => time(src))
+    const { blocks } = runs[0]
+    expect(Math.min(...runs.map((r) => r.ms))).toBeLessThan(100)
     expect(depthOf(blocks)).toBe(MAX_BLOCK_NESTING)
   })
 
