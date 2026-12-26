@@ -179,9 +179,10 @@ describe('settings migration — model backfill', () => {
     writeSettings({ schemaVersion: 8, providers: [anthropicProvider(['claude-opus-4-8'])] })
     const ids = await loadAnthropicModelIds()
     expect(ids[0]).toBe('claude-opus-4-8') // user's model kept, in place
-    // Haiku 5.5 arrives too, via the later scoped v12 add, and Fable 5.2 via v16. Fable 5.1
-    // left the seed when 5.2 replaced it, so the v9 add no longer brings it in.
-    expect(ids).toEqual(['claude-opus-4-8', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'])
+    // Haiku 5.5 arrives too, via the later scoped v12 add, Fable 5.2 via v16, and Opus and
+    // Sonnet 5.6 via v19. Every release the v9 add names has since left the seed, replaced
+    // by a newer one, so it no longer brings any in.
+    expect(ids).toEqual(['claude-opus-4-8', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6'])
   })
 
   it('scopes the v9 bump to the new ids — does not re-add a default the user deleted', async () => {
@@ -193,26 +194,48 @@ describe('settings migration — model backfill', () => {
   it('does not re-add a 5.x model a v9 install has already deleted', async () => {
     writeSettings({ schemaVersion: 9, providers: [anthropicProvider(['claude-opus-5-5'])] })
     // Fable 5.1 and Sonnet 5.5 stay deleted; only the later adds are new (v12 Haiku 5.5,
-    // v16 Fable 5.2).
-    expect(await loadAnthropicModelIds()).toEqual(['claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'])
+    // v16 Fable 5.2, v19 Opus and Sonnet 5.6).
+    expect(await loadAnthropicModelIds()).toEqual([
+      'claude-opus-5-5',
+      'claude-haiku-5-5',
+      'claude-fable-5-2',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6'
+    ])
   })
 
-  it('gives a pre-v2 install the full backfill without duplicating the v9 ids', async () => {
-    // fromVersion 0 runs every gate: the full v2 seed and the scoped v9 add.
+  it('gives a pre-v2 install the full backfill without duplicating the scoped adds', async () => {
+    // fromVersion 0 runs every gate: the full v2 seed and every scoped add after it.
     writeSettings({ schemaVersion: 1, providers: [anthropicProvider(['claude-opus-4-8'])] })
     const ids = await loadAnthropicModelIds()
     expect(ids).toContain('claude-haiku-5-5') // full backfill ran
-    expect(ids).toContain('claude-opus-5-5')
-    expect(ids.filter((id) => id === 'claude-fable-5-2')).toHaveLength(1) // no duplicate
+    expect(ids).toContain('claude-opus-5-6')
+    expect(new Set(ids).size).toBe(ids.length) // no duplicates
   })
 
   it('adds Fable 5.2 on the v16 bump and keeps Fable 5.1, which still serves', async () => {
     writeSettings({ schemaVersion: 15, providers: [anthropicProvider(['claude-fable-5-1', 'claude-opus-5-5'])] })
-    expect(await loadAnthropicModelIds()).toEqual(['claude-fable-5-1', 'claude-opus-5-5', 'claude-fable-5-2'])
+    expect(await loadAnthropicModelIds()).toEqual([
+      'claude-fable-5-1',
+      'claude-opus-5-5',
+      'claude-fable-5-2',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6'
+    ])
   })
 
   it('leaves Fable 5.2 deleted once the v16 bump has run', async () => {
     writeSettings({ schemaVersion: 16, providers: [anthropicProvider(['claude-opus-5-5'])] })
+    expect(await loadAnthropicModelIds()).toEqual(['claude-opus-5-5', 'claude-opus-5-6', 'claude-sonnet-5-6'])
+  })
+
+  it('adds Opus and Sonnet 5.6 on the v19 bump and keeps the 5.5 releases, which still serve', async () => {
+    writeSettings({ schemaVersion: 18, providers: [anthropicProvider(['claude-opus-5-5', 'claude-sonnet-5-5'])] })
+    expect(await loadAnthropicModelIds()).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-opus-5-6', 'claude-sonnet-5-6'])
+  })
+
+  it('leaves the 5.6 models deleted once the v19 bump has run', async () => {
+    writeSettings({ schemaVersion: 19, providers: [anthropicProvider(['claude-opus-5-5'])] })
     expect(await loadAnthropicModelIds()).toEqual(['claude-opus-5-5'])
   })
 
@@ -248,19 +271,21 @@ describe('settings migration — model backfill', () => {
 describe('settings migration — Claude Haiku 5.5 (v12)', () => {
   it('adds Haiku 5.5 and keeps Haiku 4.5, which still serves', async () => {
     writeSettings({ schemaVersion: 11, providers: [anthropicProvider(['claude-opus-5-5', 'claude-haiku-4-5'])] })
-    // Fable 5.2 follows from the later v16 add.
+    // Fable 5.2 and the 5.6 models follow from the later v16 and v19 adds.
     expect(await loadAnthropicModelIds()).toEqual([
       'claude-opus-5-5',
       'claude-haiku-4-5',
       'claude-haiku-5-5',
-      'claude-fable-5-2'
+      'claude-fable-5-2',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6'
     ])
   })
 
   it('does not re-add Haiku 5.5 a v12 install has deleted', async () => {
     writeSettings({ schemaVersion: 12, providers: [anthropicProvider(['claude-opus-5-5'])] })
-    // Haiku 5.5 stays deleted; only the later v16 Fable 5.2 add is new.
-    expect(await loadAnthropicModelIds()).toEqual(['claude-opus-5-5', 'claude-fable-5-2'])
+    // Haiku 5.5 stays deleted; only the later v16 and v19 adds are new.
+    expect(await loadAnthropicModelIds()).toEqual(['claude-opus-5-5', 'claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6'])
   })
 })
 
