@@ -57,10 +57,11 @@ updates:
   # Keep GitHub Actions pinned-SHAs up to date.
   - package-ecosystem: github-actions
     # The workflows, plus the composite actions under .github/actions/, which pin their own
-    # action SHAs.
+    # action SHAs, and the published action in action/.
     directories:
       - /
       - /.github/actions/*
+      - /action
     schedule:
       interval: weekly
     # Same reasoning as npm above: a retagged or compromised action release gets a week
@@ -69,3 +70,11 @@ updates:
       default-days: 7
     # No labels requested, for the same duplicate-CI-run reason as npm above.
     labels: []
+    groups:
+      # Pinned in both the shared setup action and the published one, and a test keeps the
+      # two pins equal, so a bump of one alone is always red. Majors are included: the group
+      # holds one action, so a major can't hold back anything else. Without `group-by`,
+      # Dependabot opens one PR per directory.
+      setup-node:
+        group-by: dependency-name
+        patterns: ['actions/setup-node']
