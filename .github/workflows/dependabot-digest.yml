@@ -59,7 +59,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          OWNER: ${{ github.repository_owner }}
+          # A user login: an organization owner can't be assigned (see alert-on-failure.yml).
+          ASSIGNEE: ${{ vars.ALERT_ASSIGNEE }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/dependabot-digest.mjs
 

@@ -19,7 +19,8 @@
 // stops appearing, and the issue closes itself once none are left.
 //
 // Usage:  node scripts/dependabot-digest.mjs
-// Env:    GH_TOKEN (issues: write, pull-requests: read), GH_REPO, OWNER, RUN_URL
+// Env:    GH_TOKEN (issues: write, pull-requests: read), GH_REPO, RUN_URL, and ASSIGNEE (the
+//         GitHub login to notify; empty files the digest unassigned, with a warning)
 // Exit 0 on success; non-zero only on a real error (a broken query), which the caller's
 // alert job then surfaces the same way as any other red scheduled workflow.
 
@@ -86,16 +87,38 @@ export function plan(failing, existingIssue) {
   return existingIssue ? { action: 'comment' } : { action: 'create' }
 }
 
+/**
+ * The gh calls that publish the digest, in order. `assignee` is a user login, or empty for
+ * none: an organization can't be assigned, and `gh issue create` then exits non-zero after
+ * it has already opened the issue.
+ */
+export function publishCommands({ action, existing, repo, assignee, body }) {
+  if (action === 'comment') {
+    const issue = String(existing.number)
+    return [
+      // Repeated on every update, so a digest opened unassigned still reaches someone.
+      ...(assignee ? [['issue', 'edit', issue, '--repo', repo, '--add-assignee', assignee]] : []),
+      ['issue', 'comment', issue, '--repo', repo, '--body', body]
+    ]
+  }
+  return [
+    // --label needs the label to exist; --force makes this both the bootstrap and a no-op later.
+    ['label', 'create', LABEL, '--repo', repo, '--color', 'D93F0B', '--description', 'Weekly digest: Dependabot PRs with failing CI', '--force'],
+    // Assigned, because assignment notifies unconditionally, which is the whole point.
+    ['issue', 'create', '--repo', repo, '--label', LABEL, ...(assignee ? ['--assignee', assignee] : []), '--title', TITLE, '--body', body]
+  ]
+}
+
 function gh(args) {
   return execFileSync('gh', args, { encoding: 'utf8' })
 }
 
 function main() {
   const repo = process.env.GH_REPO
-  const owner = process.env.OWNER
+  const assignee = process.env.ASSIGNEE ?? ''
   const runUrl = process.env.RUN_URL ?? ''
-  if (!repo || !owner) {
-    console.error('::error::GH_REPO and OWNER must be set.')
+  if (!repo) {
+    console.error('::error::GH_REPO must be set.')
     process.exit(2)
   }
 
@@ -133,16 +156,11 @@ function main() {
     console.log(`Closed #${existing.number}.`)
     return
   }
-  if (action === 'comment') {
-    gh(['issue', 'comment', String(existing.number), '--repo', repo, '--body', digestBody(failing, runUrl)])
-    console.log(`Updated #${existing.number}.`)
-    return
+  if (!assignee) {
+    console.log('::warning::ALERT_ASSIGNEE is not set, so this digest notifies nobody. Set the repo variable to a GitHub login.')
   }
-  // --label needs the label to exist; --force makes this both the bootstrap and a no-op later.
-  gh(['label', 'create', LABEL, '--repo', repo, '--color', 'D93F0B', '--description', 'Weekly digest: Dependabot PRs with failing CI', '--force'])
-  // Assigned, because assignment notifies unconditionally — the whole point.
-  gh(['issue', 'create', '--repo', repo, '--label', LABEL, '--assignee', owner, '--title', TITLE, '--body', digestBody(failing, runUrl)])
-  console.log('Opened the digest issue.')
+  for (const args of publishCommands({ action, existing, repo, assignee, body: digestBody(failing, runUrl) })) gh(args)
+  console.log(action === 'comment' ? `Updated #${existing.number}.` : 'Opened the digest issue.')
 }
 
 // Only run when invoked as a script, so the tests can import the pure helpers above.
