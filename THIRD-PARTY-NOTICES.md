@@ -64,7 +64,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @anthropic-ai/bedrock-sdk: 1.4.0
+### @anthropic-ai/bedrock-sdk: 1.4.1
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -482,7 +482,7 @@ Apache License
    limitations under the License.
 ```
 
-### @anthropic-ai/sdk: 1.23.0
+### @anthropic-ai/sdk: 1.24.0
 
 - License: Apache-2.0
 - Homepage: github:anthropics/anthropic-sdk-typescript
@@ -3209,7 +3209,7 @@ Apache License
    limitations under the License.
 ```
 
-### @aws-sdk/credential-providers: 3.1194.0
+### @aws-sdk/credential-providers: 3.1195.0
 
 - License: Apache-2.0
 - Homepage: https://github.com/aws/aws-sdk-js-v3/tree/main/packages/credential-providers
@@ -14447,7 +14447,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### minimatch: 11.0.19
+### minimatch: 11.0.21
 
 - License: BlueOak-1.0.0
 - Homepage: ssh://git@github.com/isaacs/minimatch
@@ -14691,7 +14691,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### openai: 7.79.0
+### openai: 7.80.0
 
 - License: Apache-2.0
 - Homepage: github:openai/openai-node
