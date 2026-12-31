@@ -13712,7 +13712,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### js-yaml: 4.3.2
+### js-yaml: 4.3.3
 
 - License: MIT
 - Homepage: nodeca/js-yaml
